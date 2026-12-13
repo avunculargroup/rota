@@ -144,6 +144,7 @@ export type RuleResult = {
   pass: boolean;
   workerReason?: string;   // shown to the worker when it passes
   managerReason?: string;  // shown to the manager when it fails
+  workerFailReason?: string; // shown to the worker in "Not shown to you" when it fails
 };
 
 export type Eligibility = {
@@ -243,11 +244,13 @@ The store holds seed data, an append-only event list and a simulated clock. Ever
 | A `ShiftWithdrawn` event exists | `withdrawn` |
 | The latest `OfferAccepted` hasn't been followed by `AcceptUndone` or `ShiftCancelledByWorker` for that worker | `filled` |
 | The clock has passed the shift's start | `expired` |
-| It starts within `AT_RISK_HOURS` (12) of the clock | `at_risk` |
+| It starts within `AT_RISK_HOURS` (12) of the clock and hasn't been widened to the marketplace | `at_risk` |
 | At least one `OffersSent` exists | `offered` |
 | Otherwise | `open` |
 
-The board's four columns are `open`, `offered`, `at_risk` and `filled`. Expired and withdrawn shifts drop off the board into a small "Closed" count.
+The board's four columns are `open`, `offered`, `at_risk` and `filled`. Expired and withdrawn shifts drop off the board into a small "Closed" count. A widened shift counts as `offered`, so widening moves it out of At risk (FR-10).
+
+On the phone, a shift someone else has just taken (or that was withdrawn) stays in the feed for `JUST_CHANGED_MINUTES` (60 simulated minutes), so the "Just filled" and withdrawn card states can show; then it drops off.
 
 **Offer status for one worker:** `accepted` if they're the current winner; `lost` if someone else is; `declined` if they declined; `withdrawn` if the shift was; `seen` if an `OfferSeen` exists; otherwise `sent`.
 
