@@ -1,7 +1,7 @@
 // Who can take each open shift at the start of the demo (Thu 6 am, seed events applied).
 // Fails until T3 implements the rules. If a seed edit changes this table, the demo has changed.
 import { describe, expect, it } from "vitest";
-import { eligibleWorkerIds } from "@/domain/rules";
+import { eligibilityFor, eligibleWorkerIds } from "@/domain/rules";
 import { seed } from "@/seed/seed";
 
 const EXPECTED: Record<string, string[]> = {
@@ -40,5 +40,46 @@ describe("eligible workers per seeded shift", () => {
   it.each(Object.entries(EXPECTED))("%s", (shiftId, expected) => {
     const actual = eligibleWorkerIds(seed, seed.events, shiftId).map((id) => id.replace(/^w-/, ""));
     expect(actual.sort()).toEqual([...expected].sort());
+  });
+});
+
+describe("why the sick-call shift isn't offered to others", () => {
+  it("gives each team worker left out one manager-facing reason", () => {
+    const team = seed.workers.filter((w) => w.pool === "team");
+    const whyNot = Object.fromEntries(team.flatMap((w) => {
+      const e = eligibilityFor(seed, seed.events, w.id, "sh-thu-am-ntc");
+      return e.eligible ? [] : [[w.firstName, e.results.filter((r) => !r.pass).map((r) => r.managerReason)]];
+    }));
+    expect(whyNot).toEqual({
+      Jordan: ["Unavailable Thursday"],
+      Aisha: ["Qualification expired 2 Jan"],
+      Tom: ["Would go over 38 hours"],
+      Lena: ["Already working 6 am – 2 pm"],
+      Ravi: ["Not approved for Northcote"],
+      Kate: ["Less than 10 h break after Wednesday shift"],
+    });
+  });
+});
+
+describe("reason lines in the seed", () => {
+  const reason = (workerId: string, shiftId: string, events = seed.events) =>
+    eligibilityFor(seed, events, workerId, shiftId).reason;
+
+  it("vary with each worker's week", () => {
+    expect(reason("w-priya", "sh-thu-am-ntc")).toBe("You're qualified for Personal care");
+    expect(reason("w-sam", "sh-thu-am-ntc")).toBe("Doesn't clash with your Friday shift");
+    expect(reason("w-sam", "sh-sun-am-cbg")).toBe("Keeps you under 38 hours this week");
+    expect(reason("w-jordan", "sh-fri-am-ntc")).toBe("You're free Friday");
+    expect(reason("w-priya", "sh-tue-am-ntc")).toBe("Doesn't clash with your Monday shift");
+    expect(reason("w-aisha", "sh-tue-am-ntc")).toBe("You've worked at Northcote before");
+  });
+
+  it("change when a worker marks time unavailable", () => {
+    expect(reason("w-zoe", "sh-fri-am-ntc")).toBe("You're qualified for Personal care");
+    const marked = [...seed.events, {
+      type: "UnavailabilityAdded" as const, at: "2027-01-14T06:11:00+11:00", workerId: "w-zoe",
+      start: "2027-01-14T07:00:00+11:00", end: "2027-01-14T15:00:00+11:00",
+    }];
+    expect(reason("w-zoe", "sh-fri-am-ntc", marked)).toBe("You're free Friday");
   });
 });

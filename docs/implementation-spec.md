@@ -197,7 +197,7 @@ export type RuleContext = {
 export type Rule = (ctx: RuleContext) => RuleResult;
 
 const RULES: Rule[] = [availability, overlap, qualification, site, hours, declined];
-const REASON_ORDER: RuleId[] = ["availability", "qualification", "overlap", "hours", "site"];
+const REASON_ORDER: RuleId[] = ["overlap", "hours", "availability", "qualification", "site"];
 
 export function checkEligibility(ctx: RuleContext): Eligibility {
   const results = RULES.map((rule) => rule(ctx));
@@ -212,18 +212,18 @@ export function checkEligibility(ctx: RuleContext): Eligibility {
 
 | Rule | Passes when | Worker sees (on pass) | Manager sees (on fail) |
 | --- | --- | --- | --- |
-| `availability` | No unavailability window overlaps the shift | "You're free Thursday" | "Unavailable Thursday" |
+| `availability` | No unavailability window overlaps the shift | "You're free Thursday" (only when they have time marked unavailable within a day either side) | "Unavailable Thursday" |
 | `overlap` | No other shift of theirs overlaps | "Doesn't clash with your Friday shift" (only when they have a shift within a day either side) | "Already working 7 am – 3 pm" |
-| `qualification` | The role needs none, or they hold it and it hasn't expired by the shift's end | "You're qualified for Personal care" | "Qualification expired 2 Jan" or "Not qualified for Personal care" |
+| `qualification` | The role needs none, or they hold it and it hasn't expired by the shift's end | "You're qualified for Personal care" (only when the role needs one) | "Qualification expired 2 Jan" or "Not qualified for Personal care" |
 | `site` | The site is in their approved list | "You've worked at Northcote before" | "Not approved for Northcote" |
-| `hours` | This shift keeps their Monday-to-Sunday total within their limit, and leaves at least their minimum break before and after their nearest shifts | "Keeps you under 38 hours this week" | "Would go over 38 hours" or "Less than 10 h break after Friday shift" |
+| `hours` | This shift keeps their Monday-to-Sunday total within their limit, and leaves at least their minimum break before and after their nearest shifts | "Keeps you under 38 hours this week" (only when they already have hours that week) | "Would go over 38 hours" or "Less than 10 h break after Friday shift" |
 | `declined` | They haven't declined this shift | (nothing) | "Declined earlier" |
 
 Implementation notes:
 
 - **Time zone.** Keep ISO strings with offsets. Format and work out weekdays and weeks with `Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Melbourne" })`, so the demo reads correctly from any machine.
 - **Intervals are half-open** (`[start, end)`), so a shift ending at 3 pm doesn't clash with one starting at 3 pm.
-- **Reason order is a product choice,** not logic. It lives in one constant so it's easy to test variations in usability sessions.
+- **Reason order is a product choice,** not logic. It lives in one constant so it's easy to test variations in usability sessions. It runs from most to least specific: overlap, hours and availability only give a line when something nearby makes it worth saying, and site always has one, so it's the fallback. (Changed 13 Dec from availability first, which made every offer read "You're free Thursday".)
 - **No AI in this layer.** The engine should be fully deterministic and explainable, as the PRD's Explainability requirement asks.
 
 **Unit tests (Vitest)**
