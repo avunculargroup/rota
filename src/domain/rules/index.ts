@@ -23,8 +23,13 @@ export type Rule = (ctx: RuleContext) => RuleResult;
 
 const RULES: Rule[] = [availability, overlap, qualification, site, hours, declined];
 
-/** Which passing rule's line the worker sees. A product choice, kept in one place to vary in testing. */
-export const REASON_ORDER: RuleId[] = ["availability", "qualification", "overlap", "hours", "site"];
+/**
+ * Which passing rule's line the worker sees: the first in this order that has one.
+ * A product choice, kept in one place to vary in testing. Most specific first: the
+ * first three only speak up when something nearby makes them worth saying, and
+ * site always has a line, so it's the fallback.
+ */
+export const REASON_ORDER: RuleId[] = ["overlap", "hours", "availability", "qualification", "site"];
 
 export function pickReason(results: RuleResult[]): string | null {
   return (

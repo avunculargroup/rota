@@ -60,3 +60,26 @@ describe("why the sick-call shift isn't offered to others", () => {
     });
   });
 });
+
+describe("reason lines in the seed", () => {
+  const reason = (workerId: string, shiftId: string, events = seed.events) =>
+    eligibilityFor(seed, events, workerId, shiftId).reason;
+
+  it("vary with each worker's week", () => {
+    expect(reason("w-priya", "sh-thu-am-ntc")).toBe("You're qualified for Personal care");
+    expect(reason("w-sam", "sh-thu-am-ntc")).toBe("Doesn't clash with your Friday shift");
+    expect(reason("w-sam", "sh-sun-am-cbg")).toBe("Keeps you under 38 hours this week");
+    expect(reason("w-jordan", "sh-fri-am-ntc")).toBe("You're free Friday");
+    expect(reason("w-priya", "sh-tue-am-ntc")).toBe("Doesn't clash with your Monday shift");
+    expect(reason("w-aisha", "sh-tue-am-ntc")).toBe("You've worked at Northcote before");
+  });
+
+  it("change when a worker marks time unavailable", () => {
+    expect(reason("w-zoe", "sh-fri-am-ntc")).toBe("You're qualified for Personal care");
+    const marked = [...seed.events, {
+      type: "UnavailabilityAdded" as const, at: "2027-01-14T06:11:00+11:00", workerId: "w-zoe",
+      start: "2027-01-14T07:00:00+11:00", end: "2027-01-14T15:00:00+11:00",
+    }];
+    expect(reason("w-zoe", "sh-fri-am-ntc", marked)).toBe("You're free Friday");
+  });
+});

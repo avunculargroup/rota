@@ -1,11 +1,17 @@
-import { overlaps, weekdayName } from "../clock";
+import { gapHours, overlaps, weekdayName } from "../clock";
 import type { Rule } from "./index";
 
-/** Passes when no unavailability window overlaps the shift. */
+/**
+ * Passes when no unavailability window overlaps the shift. "You're free Thursday"
+ * only says something when they've marked time unavailable within a day of it.
+ */
 export const availability: Rule = ({ shift, unavailability }) => {
   const day = weekdayName(shift.start);
-  const blocked = unavailability.some((u) => overlaps(u.start, u.end, shift.start, shift.end));
-  return blocked
-    ? { rule: "availability", pass: false, managerReason: `Unavailable ${day}` }
-    : { rule: "availability", pass: true, workerReason: `You're free ${day}` };
+  if (unavailability.some((u) => overlaps(u.start, u.end, shift.start, shift.end))) {
+    return { rule: "availability", pass: false, managerReason: `Unavailable ${day}` };
+  }
+  const nearby = unavailability.some((u) => gapHours(u, shift) < 24);
+  return nearby
+    ? { rule: "availability", pass: true, workerReason: `You're free ${day}` }
+    : { rule: "availability", pass: true };
 };

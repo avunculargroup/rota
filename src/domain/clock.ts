@@ -95,3 +95,8 @@ export function melbourneMidnight(date: string): number {
   const guess = utc - offsetAt(utc);
   return utc - offsetAt(guess);
 }
+
+/** Hours between two intervals that don't overlap (negative when they do). */
+export function gapHours(a: { start: ISODateTime; end: ISODateTime }, b: { start: ISODateTime; end: ISODateTime }): number {
+  return Math.max(toMs(b.start) - toMs(a.end), toMs(a.start) - toMs(b.end)) / HOUR_MS;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkEligibility, pickReason, type RuleContext } from "@/domain/rules";
+import { checkEligibility, pickReason, REASON_ORDER, type RuleContext } from "@/domain/rules";
 import { availability } from "@/domain/rules/availability";
 import { declined } from "@/domain/rules/declined";
 import { hours } from "@/domain/rules/hours";
@@ -33,8 +33,14 @@ function ctx(over: Partial<RuleContext> = {}): RuleContext {
 }
 
 describe("availability", () => {
-  it("passes when nothing overlaps", () => {
-    expect(availability(ctx())).toEqual({ rule: "availability", pass: true, workerReason: "You're free Thursday" });
+  it("passes with no reason when they have no unavailability nearby", () => {
+    expect(availability(ctx())).toEqual({ rule: "availability", pass: true });
+    const far = [{ workerId: "w-x", start: t("2027-01-11", "00:00"), end: t("2027-01-12", "00:00") }];
+    expect(availability(ctx({ unavailability: far }))).toEqual({ rule: "availability", pass: true });
+  });
+  it("says they're free when unavailability sits within a day of the shift", () => {
+    const u = [{ workerId: "w-x", start: t("2027-01-13", "00:00"), end: t(THU, "00:00") }];
+    expect(availability(ctx({ unavailability: u }))).toEqual({ rule: "availability", pass: true, workerReason: "You're free Thursday" });
   });
   it("fails when a window overlaps the shift", () => {
     const u = [{ workerId: "w-x", start: t(THU, "00:00"), end: t("2027-01-15", "00:00") }];
@@ -104,8 +110,12 @@ describe("site", () => {
 describe("hours", () => {
   const twelves = ["2027-01-11", "2027-01-12", "2027-01-13"].map((d, i) => mkShift(`r${i}`, d, "07:00", "19:00"));
 
-  it("passes under the limit", () => {
-    expect(hours(ctx())).toEqual({ rule: "hours", pass: true, workerReason: "Keeps you under 38 hours this week" });
+  it("passes with no reason when it's their only shift that week", () => {
+    expect(hours(ctx())).toEqual({ rule: "hours", pass: true });
+  });
+  it("says it keeps them under the limit when they already have hours that week", () => {
+    const mon = mkShift("m", "2027-01-11", "07:00", "15:00");
+    expect(hours(ctx({ workerShifts: [mon] }))).toEqual({ rule: "hours", pass: true, workerReason: "Keeps you under 38 hours this week" });
   });
   it("fails over the limit", () => {
     expect(hours(ctx({ workerShifts: twelves }))).toEqual({ rule: "hours", pass: false, managerReason: "Would go over 38 hours" });
@@ -148,17 +158,26 @@ describe("checkEligibility", () => {
   it("runs all six rules", () => {
     expect(checkEligibility(ctx()).results.map((r) => r.rule)).toEqual(["availability", "overlap", "qualification", "site", "hours", "declined"]);
   });
+  it("orders reasons from most to least specific", () => {
+    expect(REASON_ORDER).toEqual(["overlap", "hours", "availability", "qualification", "site"]);
+  });
   it("gives the reason from the first rule in REASON_ORDER that has one", () => {
-    expect(checkEligibility(ctx())).toMatchObject({ eligible: true, reason: "You're free Thursday" });
+    expect(checkEligibility(ctx())).toMatchObject({ eligible: true, reason: "You're qualified for Personal care" });
+    const fri = mkShift("f", "2027-01-15", "07:00", "15:00");
+    expect(checkEligibility(ctx({ workerShifts: [fri] }))).toMatchObject({ reason: "Doesn't clash with your Friday shift" });
   });
   it("falls through REASON_ORDER when earlier rules have no reason", () => {
     expect(pickReason([
-      { rule: "availability", pass: true },
-      { rule: "qualification", pass: true },
       { rule: "overlap", pass: true },
-      { rule: "hours", pass: true, workerReason: "Keeps you under 38 hours this week" },
+      { rule: "hours", pass: true },
+      { rule: "availability", pass: true, workerReason: "You're free Thursday" },
+      { rule: "qualification", pass: true, workerReason: "You're qualified for Personal care" },
       { rule: "site", pass: true, workerReason: "You've worked at Northcote before" },
-    ])).toBe("Keeps you under 38 hours this week");
+    ])).toBe("You're free Thursday");
+  });
+  it("falls back to the site line when nothing else applies", () => {
+    const role = { id: "role-cl", name: "Cleaner", qualificationId: null };
+    expect(checkEligibility(ctx({ role }))).toMatchObject({ reason: "You've worked at Northcote before" });
   });
   it("is not eligible with no reason when any rule fails", () => {
     const e = checkEligibility(ctx({ hasDeclined: true }));
