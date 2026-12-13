@@ -1,0 +1,97 @@
+// Time helpers. Times are ISO strings with offsets; everything a person reads
+// is worked out in Australia/Melbourne, so the demo reads the same on any machine.
+
+import type { ISODateTime } from "./types";
+
+export const TIME_ZONE = "Australia/Melbourne";
+const HOUR_MS = 3_600_000;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+const partsFormatter = new Intl.DateTimeFormat("en-AU", {
+  timeZone: TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  weekday: "long",
+});
+
+type LocalParts = { year: number; month: number; day: number; hour: number; minute: number; weekday: string };
+
+/** Wall-clock parts of an instant in Melbourne. */
+export function localParts(iso: ISODateTime | number): LocalParts {
+  const parts = partsFormatter.formatToParts(typeof iso === "number" ? iso : Date.parse(iso));
+  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? "";
+  return {
+    year: Number(get("year")),
+    month: Number(get("month")),
+    day: Number(get("day")),
+    hour: Number(get("hour")) % 24,
+    minute: Number(get("minute")),
+    weekday: get("weekday"),
+  };
+}
+
+export const toMs = (iso: ISODateTime): number => Date.parse(iso);
+
+export function hoursBetween(start: ISODateTime, end: ISODateTime): number {
+  return (toMs(end) - toMs(start)) / HOUR_MS;
+}
+
+/** Half-open intervals: [aStart, aEnd) and [bStart, bEnd). */
+export function overlaps(aStart: ISODateTime, aEnd: ISODateTime, bStart: ISODateTime, bEnd: ISODateTime): boolean {
+  return toMs(aStart) < toMs(bEnd) && toMs(bStart) < toMs(aEnd);
+}
+
+/** "Thursday" */
+export function weekdayName(iso: ISODateTime): string {
+  return localParts(iso).weekday;
+}
+
+/** "7 am", "11:30 am", "12 pm" */
+export function formatTime(iso: ISODateTime): string {
+  const { hour, minute } = localParts(iso);
+  const h12 = hour % 12 === 0 ? 12 : hour % 12;
+  const mm = minute === 0 ? "" : `:${String(minute).padStart(2, "0")}`;
+  return `${h12}${mm} ${hour < 12 ? "am" : "pm"}`;
+}
+
+/** "7 am – 3 pm" */
+export function formatTimeRange(start: ISODateTime, end: ISODateTime): string {
+  return `${formatTime(start)} – ${formatTime(end)}`;
+}
+
+/** "2027-01-02" -> "2 Jan" */
+export function formatDayMonth(date: string): string {
+  const [, m, d] = date.split("-").map(Number);
+  return `${d} ${MONTHS[(m ?? 1) - 1]}`;
+}
+
+/** Melbourne calendar date of an instant: "2027-01-14" */
+export function localDate(iso: ISODateTime | number): string {
+  const { year, month, day } = localParts(iso);
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+/** The Monday that starts the Melbourne week of an instant: "2027-01-11" */
+export function melbourneWeekStart(iso: ISODateTime): string {
+  const order = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  const back = order.indexOf(localParts(iso).weekday);
+  const d = new Date(`${localDate(iso)}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - back);
+  return d.toISOString().slice(0, 10);
+}
+
+/** The instant Melbourne's calendar day `date` begins, in ms. Handles daylight saving. */
+export function melbourneMidnight(date: string): number {
+  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+  const utc = Date.UTC(y, m - 1, d);
+  const offsetAt = (ms: number) => {
+    const p = localParts(ms);
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - ms;
+  };
+  const guess = utc - offsetAt(utc);
+  return utc - offsetAt(guess);
+}
