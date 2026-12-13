@@ -25,6 +25,7 @@ function ctx(over: Partial<RuleContext> = {}): RuleContext {
     shift: mkShift("sh", THU, "07:00", "15:00"),
     role: { id: "role-pc", name: "Personal care", qualificationId: "q-pc" },
     site: { id: "ntc", name: "Northcote", suburb: "Northcote", travelNote: "" },
+    qualificationName: "personal care certificate",
     workerShifts: [],
     unavailability: [],
     hasDeclined: false,
@@ -44,7 +45,7 @@ describe("availability", () => {
   });
   it("fails when a window overlaps the shift", () => {
     const u = [{ workerId: "w-x", start: t(THU, "00:00"), end: t("2027-01-15", "00:00") }];
-    expect(availability(ctx({ unavailability: u }))).toEqual({ rule: "availability", pass: false, managerReason: "Unavailable Thursday" });
+    expect(availability(ctx({ unavailability: u }))).toEqual({ rule: "availability", pass: false, managerReason: "Unavailable Thursday", workerFailReason: "You marked Thursday as unavailable" });
   });
   it("passes when a window ends exactly as the shift starts", () => {
     const u = [{ workerId: "w-x", start: t("2027-01-13", "00:00"), end: t(THU, "07:00") }];
@@ -58,7 +59,7 @@ describe("overlap", () => {
   });
   it("fails when another shift overlaps", () => {
     const r = overlap(ctx({ workerShifts: [mkShift("o", THU, "06:00", "14:00")] }));
-    expect(r).toEqual({ rule: "overlap", pass: false, managerReason: "Already working 6 am – 2 pm" });
+    expect(r).toEqual({ rule: "overlap", pass: false, managerReason: "Already working 6 am – 2 pm", workerFailReason: "You're already working 6 am – 2 pm" });
   });
   it("passes back-to-back and names the nearby shift", () => {
     const r = overlap(ctx({ workerShifts: [mkShift("o", "2027-01-15", "07:00", "15:00")] }));
@@ -80,11 +81,11 @@ describe("qualification", () => {
   });
   it("fails when they don't hold it", () => {
     const r = qualification(ctx({ worker: { ...ctx().worker, qualifications: [] } }));
-    expect(r).toEqual({ rule: "qualification", pass: false, managerReason: "Not qualified for Personal care" });
+    expect(r).toEqual({ rule: "qualification", pass: false, managerReason: "Not qualified for Personal care", workerFailReason: "This role needs a personal care certificate" });
   });
   it("fails when it has expired", () => {
     const worker = { ...ctx().worker, qualifications: [{ qualificationId: "q-pc", expiresOn: "2027-01-02" }] };
-    expect(qualification(ctx({ worker }))).toEqual({ rule: "qualification", pass: false, managerReason: "Qualification expired 2 Jan" });
+    expect(qualification(ctx({ worker }))).toEqual({ rule: "qualification", pass: false, managerReason: "Qualification expired 2 Jan", workerFailReason: "Your personal care certificate expired 2 Jan" });
   });
   it("passes when it expires at the end of the shift's day", () => {
     const worker = { ...ctx().worker, qualifications: [{ qualificationId: "q-pc", expiresOn: THU }] };
@@ -103,7 +104,7 @@ describe("site", () => {
   });
   it("fails when not approved", () => {
     const r = site(ctx({ worker: { ...ctx().worker, siteIds: ["bwk"] } }));
-    expect(r).toEqual({ rule: "site", pass: false, managerReason: "Not approved for Northcote" });
+    expect(r).toEqual({ rule: "site", pass: false, managerReason: "Not approved for Northcote", workerFailReason: "You're not set up to work at Northcote yet" });
   });
 });
 
@@ -118,7 +119,7 @@ describe("hours", () => {
     expect(hours(ctx({ workerShifts: [mon] }))).toEqual({ rule: "hours", pass: true, workerReason: "Keeps you under 38 hours this week" });
   });
   it("fails over the limit", () => {
-    expect(hours(ctx({ workerShifts: twelves }))).toEqual({ rule: "hours", pass: false, managerReason: "Would go over 38 hours" });
+    expect(hours(ctx({ workerShifts: twelves }))).toEqual({ rule: "hours", pass: false, managerReason: "Would go over 38 hours", workerFailReason: "This would take you over 38 hours this week" });
   });
   it("passes exactly at the limit", () => {
     const shift = mkShift("sh", THU, "07:00", "09:00"); // 36 + 2 = 38
@@ -132,6 +133,7 @@ describe("hours", () => {
     const prev = mkShift("p", "2027-01-13", "15:00", "21:01");
     expect(hours(ctx({ workerShifts: [prev] }))).toEqual({
       rule: "hours", pass: false, managerReason: "Less than 10 h break after Wednesday shift",
+      workerFailReason: "You'd have less than a 10 h break after your Wednesday shift",
     });
   });
   it("passes a break of exactly the minimum", () => {
@@ -141,6 +143,7 @@ describe("hours", () => {
     const next = mkShift("n", "2027-01-15", "00:00", "07:00");
     expect(hours(ctx({ workerShifts: [next] }))).toEqual({
       rule: "hours", pass: false, managerReason: "Less than 10 h break before Friday shift",
+      workerFailReason: "You'd have less than a 10 h break before your Friday shift",
     });
   });
 });
@@ -150,7 +153,7 @@ describe("declined", () => {
     expect(declined(ctx())).toEqual({ rule: "declined", pass: true });
   });
   it("fails when they have", () => {
-    expect(declined(ctx({ hasDeclined: true }))).toEqual({ rule: "declined", pass: false, managerReason: "Declined earlier" });
+    expect(declined(ctx({ hasDeclined: true }))).toEqual({ rule: "declined", pass: false, managerReason: "Declined earlier", workerFailReason: "You said no to this one" });
   });
 });
 

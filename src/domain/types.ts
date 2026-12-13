@@ -41,6 +41,7 @@ export type RuleResult = {
   pass: boolean;
   workerReason?: string; // shown to the worker when it passes
   managerReason?: string; // shown to the manager when it fails
+  workerFailReason?: string; // shown to the worker in "Not shown to you" when it fails
 };
 
 export type Eligibility = {

@@ -4,4 +4,4 @@ import type { Rule } from "./index";
 export const site: Rule = ({ worker, site }) =>
   worker.siteIds.includes(site.id)
     ? { rule: "site", pass: true, workerReason: `You've worked at ${site.name} before` }
-    : { rule: "site", pass: false, managerReason: `Not approved for ${site.name}` };
+    : { rule: "site", pass: false, managerReason: `Not approved for ${site.name}`, workerFailReason: `You're not set up to work at ${site.name} yet` };

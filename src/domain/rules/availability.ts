@@ -8,7 +8,7 @@ import type { Rule } from "./index";
 export const availability: Rule = ({ shift, unavailability }) => {
   const day = weekdayName(shift.start);
   if (unavailability.some((u) => overlaps(u.start, u.end, shift.start, shift.end))) {
-    return { rule: "availability", pass: false, managerReason: `Unavailable ${day}` };
+    return { rule: "availability", pass: false, managerReason: `Unavailable ${day}`, workerFailReason: `You marked ${day} as unavailable` };
   }
   const nearby = unavailability.some((u) => gapHours(u, shift) < 24);
   return nearby

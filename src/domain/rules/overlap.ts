@@ -6,7 +6,8 @@ export const overlap: Rule = ({ shift, workerShifts }) => {
   const others = workerShifts.filter((s) => s.id !== shift.id);
   const clash = others.find((s) => overlaps(s.start, s.end, shift.start, shift.end));
   if (clash) {
-    return { rule: "overlap", pass: false, managerReason: `Already working ${formatTimeRange(clash.start, clash.end)}` };
+    const when = formatTimeRange(clash.start, clash.end);
+    return { rule: "overlap", pass: false, managerReason: `Already working ${when}`, workerFailReason: `You're already working ${when}` };
   }
   // Only worth saying when they have a shift within a day either side.
   const gap = (s: { start: string; end: string }) => gapHours(s, shift);

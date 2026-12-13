@@ -2,6 +2,7 @@
 import type {
   DemoEvent, Eligibility, Role, RuleId, RuleResult, Seed, Shift, Site, Unavailability, Worker,
 } from "../types";
+import { acceptedBy } from "../lifecycle";
 import { availability } from "./availability";
 import { declined } from "./declined";
 import { hours } from "./hours";
@@ -14,6 +15,7 @@ export type RuleContext = {
   shift: Shift;
   role: Role;
   site: Site;
+  qualificationName?: string; // the role's qualification, for the worker's wording
   workerShifts: Shift[]; // shifts already rostered or accepted
   unavailability: Unavailability[]; // this worker's windows
   hasDeclined: boolean;
@@ -44,18 +46,6 @@ export function checkEligibility(ctx: RuleContext): Eligibility {
   return { workerId: ctx.worker.id, shiftId: ctx.shift.id, eligible, results, reason };
 }
 
-/** Who currently holds each shift taken through an offer: the latest accept not undone or cancelled. */
-export function acceptedBy(events: DemoEvent[]): Map<string, string> {
-  const winners = new Map<string, string>();
-  for (const e of events) {
-    if (e.type === "OfferAccepted") winners.set(e.shiftId, e.workerId);
-    if ((e.type === "AcceptUndone" || e.type === "ShiftCancelledByWorker") && winners.get(e.shiftId) === e.workerId) {
-      winners.delete(e.shiftId);
-    }
-  }
-  return winners;
-}
-
 function byId<T extends { id: string }>(xs: T[], id: string, what: string): T {
   const x = xs.find((v) => v.id === id);
   if (!x) throw new Error(`Unknown ${what}: ${id}`);
@@ -66,6 +56,7 @@ function byId<T extends { id: string }>(xs: T[], id: string, what: string): T {
 export function buildRuleContext(seed: Seed, events: DemoEvent[], workerId: string, shiftId: string): RuleContext {
   const worker = byId(seed.workers, workerId, "worker");
   const shift = byId(seed.shifts, shiftId, "shift");
+  const role = byId(seed.roles, shift.roleId, "role");
   const winners = acceptedBy(events);
   const theirShiftIds = new Set([
     ...seed.rostered.filter((r) => r.workerId === workerId).map((r) => r.shiftId),
@@ -74,8 +65,9 @@ export function buildRuleContext(seed: Seed, events: DemoEvent[], workerId: stri
   return {
     worker,
     shift,
-    role: byId(seed.roles, shift.roleId, "role"),
+    role,
     site: byId(seed.sites, shift.siteId, "site"),
+    qualificationName: seed.qualifications.find((q) => q.id === role.qualificationId)?.name,
     workerShifts: seed.shifts.filter((s) => theirShiftIds.has(s.id)),
     unavailability: [
       ...seed.unavailability.filter((u) => u.workerId === workerId),

@@ -15,7 +15,9 @@ export const hours: Rule = ({ worker, shift, workerShifts }) => {
     .reduce((sum, s) => sum + hoursBetween(s.start, s.end), 0);
   const total = already + hoursBetween(shift.start, shift.end);
   const limit = worker.weeklyHoursLimit;
-  if (total > limit) return { rule: "hours", pass: false, managerReason: `Would go over ${limit} hours` };
+  if (total > limit) {
+    return { rule: "hours", pass: false, managerReason: `Would go over ${limit} hours`, workerFailReason: `This would take you over ${limit} hours this week` };
+  }
 
   const before = others
     .filter((s) => toMs(s.end) <= toMs(shift.start))
@@ -25,10 +27,20 @@ export const hours: Rule = ({ worker, shift, workerShifts }) => {
     .sort((a, b) => toMs(a.start) - toMs(b.start))[0];
   const min = worker.minBreakHours;
   if (before && hoursBetween(before.end, shift.start) < min) {
-    return { rule: "hours", pass: false, managerReason: `Less than ${min} h break after ${weekdayName(before.start)} shift` };
+    const day = weekdayName(before.start);
+    return {
+      rule: "hours", pass: false,
+      managerReason: `Less than ${min} h break after ${day} shift`,
+      workerFailReason: `You'd have less than a ${min} h break after your ${day} shift`,
+    };
   }
   if (after && hoursBetween(shift.end, after.start) < min) {
-    return { rule: "hours", pass: false, managerReason: `Less than ${min} h break before ${weekdayName(after.start)} shift` };
+    const day = weekdayName(after.start);
+    return {
+      rule: "hours", pass: false,
+      managerReason: `Less than ${min} h break before ${day} shift`,
+      workerFailReason: `You'd have less than a ${min} h break before your ${day} shift`,
+    };
   }
   return already > 0
     ? { rule: "hours", pass: true, workerReason: `Keeps you under ${limit} hours this week` }
