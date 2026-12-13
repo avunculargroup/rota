@@ -1,6 +1,6 @@
 // Read-only views over the seed, the event log and the clock. The board and the
 // phone both read from here, so they can never disagree.
-import { hoursBetween, localDate, toMs } from "./clock";
+import { formatTime, hoursBetween, localDate, overlaps, toMelbourneISO, toMs } from "./clock";
 import { acceptedBy, isOpened, offerStatus, shiftStatus, winningAccept } from "./lifecycle";
 import { eligibilityFor } from "./rules";
 import type {
@@ -251,4 +251,31 @@ export function notOffered(world: World, shiftId: string): NotOffered[] {
       return { worker, reasons: results.filter((r) => !r.pass && r.rule !== "declined").map((r) => r.managerReason ?? "") };
     })
     .filter((n) => n.reasons.length > 0);
+}
+
+// ---------------------------------------------------------------- Shift details
+
+/**
+ * The break line on the details sheet. Sample policy for the demo: shifts over
+ * 5 hours get 30 minutes around the middle, to the hour. Not award logic.
+ */
+export function suggestedBreak(shift: Shift): string | null {
+  if (hoursBetween(shift.start, shift.end) <= 5) return null;
+  const mid = toMs(shift.start) + (toMs(shift.end) - toMs(shift.start)) / 2;
+  return `30 min, around ${formatTime(toMelbourneISO(Math.floor(mid / 3_600_000) * 3_600_000))}`;
+}
+
+/** First names of others working at the same site during the shift (privacy: first names only). */
+export function alsoOn(world: World, shiftId: string, viewerId: string): string[] {
+  const { seed, events } = world;
+  const shift = seed.shifts.find((s) => s.id === shiftId)!;
+  const holders = new Map<string, string>(seed.rostered.map((r) => [r.shiftId, r.workerId]));
+  for (const [s, w] of acceptedBy(events)) holders.set(s, w);
+  const names = new Set<string>();
+  for (const other of seed.shifts) {
+    const workerId = holders.get(other.id);
+    if (!workerId || workerId === viewerId || other.id === shiftId || other.siteId !== shift.siteId) continue;
+    if (overlaps(other.start, other.end, shift.start, shift.end)) names.add(workerId);
+  }
+  return seed.workers.filter((w) => names.has(w.id)).map((w) => w.firstName);
 }

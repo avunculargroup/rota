@@ -197,3 +197,21 @@ describe("whyNot and notOffered", () => {
     expect(notOffered(widened, "sh-thu-pm-bwk").find((n) => n.worker.id === "w-ben")?.reasons).toEqual(["Not qualified for Kitchen hand"]);
   });
 });
+
+describe("shift details", () => {
+  it("suggests a 30-minute break around the middle of a long shift", async () => {
+    const { suggestedBreak } = await import("@/domain/selectors");
+    const shift = seed.shifts.find((s) => s.id === "sh-thu-am-ntc")!;
+    expect(suggestedBreak(shift)).toBe("30 min, around 11 am");
+    expect(suggestedBreak({ ...shift, end: t("11:00") })).toBeNull();
+  });
+
+  it("lists first names of others working at the same site at the same time", async () => {
+    const { alsoOn } = await import("@/domain/selectors");
+    const taken = with_(start, { type: "OfferAccepted", at: t("06:05"), shiftId: "sh-fri-pm-ntc", workerId: "w-hamish" });
+    expect(alsoOn(taken, "sh-fri-am-ntc", "w-priya")).toEqual([]);
+    // Lena's rostered Thu 6 am – 2 pm at Coburg overlaps the Wednesday night shift's last hour.
+    expect(alsoOn(start, "sh-wed-night-cbg", "w-priya")).toEqual(["Lena"]);
+    expect(alsoOn(start, "sh-wed-night-cbg", "w-lena")).toEqual([]);
+  });
+});
