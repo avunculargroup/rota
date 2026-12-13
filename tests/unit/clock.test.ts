@@ -34,3 +34,14 @@ describe("clock helpers", () => {
     expect(hoursBetween("2027-01-13T23:00:00+11:00", "2027-01-14T07:00:00+11:00")).toBe(8);
   });
 });
+
+describe("addMinutes", () => {
+  it("moves a time on and keeps the Melbourne offset", async () => {
+    const { addMinutes } = await import("@/domain/clock");
+    expect(addMinutes("2027-01-14T06:00:00+11:00", 15)).toBe("2027-01-14T06:15:00+11:00");
+    expect(addMinutes("2027-01-14T23:30:00+11:00", 60)).toBe("2027-01-15T00:30:00+11:00");
+    expect(addMinutes("2027-01-14T06:00:00Z", 0)).toBe("2027-01-14T17:00:00+11:00");
+    // Daylight saving ends 4 Apr 2027 at 3 am: the offset follows.
+    expect(addMinutes("2027-04-04T01:00:00+11:00", 180)).toBe("2027-04-04T03:00:00+10:00");
+  });
+});
