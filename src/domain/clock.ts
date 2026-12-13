@@ -129,3 +129,22 @@ export function formatDay(iso: ISODateTime): string {
 export function isSameDay(a: ISODateTime, b: ISODateTime): boolean {
   return localDate(a) === localDate(b);
 }
+
+/** The board's clock readout: "Thu 14 Jan, 6:20 am" */
+export function formatClock(iso: ISODateTime): string {
+  return `${formatDay(iso)}, ${formatTime(iso)}`;
+}
+
+/** A shift's day as the board says it: "Tonight" or "Today" for today, otherwise "Fri". */
+export function relativeDay(iso: ISODateTime, now: ISODateTime): string {
+  if (isSameDay(iso, now)) return localParts(iso).hour >= 15 ? "Tonight" : "Today";
+  return weekdayName(iso).slice(0, 3);
+}
+
+/** "11 min", "20 h", "2 days": rounded to the largest sensible unit. */
+export function formatDuration(minutes: number): string {
+  if (minutes < 60) return `${Math.round(minutes)} min`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 48) return `${hours} h`;
+  return `${Math.round(hours / 24)} days`;
+}

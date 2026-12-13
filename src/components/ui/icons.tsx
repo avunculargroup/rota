@@ -14,3 +14,17 @@ export const CalendarIcon = ({ className, size = 20 }: IconProps) => (
 export const CheckIcon = ({ className, size = 16 }: IconProps) => (
   <svg {...base(size)} className={className}><path d="M3 8.5l3.2 3L13 4.5" /></svg>
 );
+
+// Status marks: an open ring, an arrow, a triangle with a bar, a tick.
+export const OpenIcon = ({ className, size = 16 }: IconProps) => (
+  <svg {...base(size)} className={className}><circle cx="8" cy="8" r="5.5" /></svg>
+);
+export const OfferedIcon = ({ className, size = 16 }: IconProps) => (
+  <svg {...base(size)} className={className}><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" /></svg>
+);
+export const RiskIcon = ({ className, size = 16 }: IconProps) => (
+  <svg {...base(size)} className={className}><path d="M8 2.5 14 13H2Z" /><path d="M8 6.5v3M8 11.4v.1" /></svg>
+);
+export const FilledIcon = ({ className, size = 16 }: IconProps) => (
+  <svg {...base(size)} className={className}><path d="m3 8.5 3 3 7-7" /></svg>
+);

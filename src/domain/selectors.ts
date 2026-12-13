@@ -41,6 +41,7 @@ export type BoardCard = {
   hoursToStart: number;
   widened: boolean;
   filledBy: { workerId: string; name: string; minutesToFill: number } | null;
+  filledAt: ISODateTime | null;
 };
 
 export type Board = {
@@ -55,7 +56,12 @@ export function boardCard(world: World, shift: Shift): BoardCard {
   const { seed, events, now } = world;
   const own = shiftEvents(events, shift.id);
   const offeredTo = new Set(own.flatMap((e) => (e.type === "OffersSent" ? e.workerIds : [])));
-  const seenBy = new Set(own.flatMap((e) => (e.type === "OfferSeen" ? [e.workerId] : [])));
+  // Answering an offer means they saw it, even if they never opened the details.
+  const seenBy = new Set(
+    own.flatMap((e) =>
+      e.type === "OfferSeen" || e.type === "OfferDeclined" || e.type === "OfferAccepted" ? [e.workerId] : [],
+    ),
+  );
   const declines = new Map<string, DeclineReason | undefined>();
   for (const e of own) if (e.type === "OfferDeclined") declines.set(e.workerId, e.reason);
   const declinesByReason = Object.fromEntries(DECLINE_REASONS.map((r) => [r, 0])) as Record<DeclineReason, number>;
@@ -81,6 +87,7 @@ export function boardCard(world: World, shift: Shift): BoardCard {
           minutesToFill: Math.round((toMs(win.at) - toMs(firstOffer?.at ?? win.at)) / 60_000),
         }
       : null,
+    filledAt: win?.at ?? null,
   };
 }
 
