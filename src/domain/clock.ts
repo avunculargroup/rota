@@ -100,3 +100,18 @@ export function melbourneMidnight(date: string): number {
 export function gapHours(a: { start: ISODateTime; end: ISODateTime }, b: { start: ISODateTime; end: ISODateTime }): number {
   return Math.max(toMs(b.start) - toMs(a.end), toMs(a.start) - toMs(b.end)) / HOUR_MS;
 }
+
+/** An instant as an ISO string with Melbourne's offset at that moment: "2027-01-14T06:15:00+11:00". */
+export function toMelbourneISO(ms: number): ISODateTime {
+  const p = localParts(ms);
+  const offsetMin = Math.round((Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - Math.floor(ms / 60_000) * 60_000) / 60_000);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const sign = offsetMin >= 0 ? "+" : "-";
+  const off = Math.abs(offsetMin);
+  return `${localDate(ms)}T${pad(p.hour)}:${pad(p.minute)}:00${sign}${pad(Math.floor(off / 60))}:${pad(off % 60)}`;
+}
+
+/** Moves a time on by whole minutes, keeping the Melbourne offset. */
+export function addMinutes(iso: ISODateTime, minutes: number): ISODateTime {
+  return toMelbourneISO(toMs(iso) + minutes * 60_000);
+}

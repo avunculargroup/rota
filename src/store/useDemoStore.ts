@@ -1,0 +1,219 @@
+// One Zustand store for the whole demo: the seed, an append-only event log and a
+// simulated clock. Every status on screen comes from a selector over those three.
+import { useStore } from "zustand";
+import { createStore } from "zustand/vanilla";
+import { addMinutes, hoursBetween } from "@/domain/clock";
+import { AT_RISK_HOURS, offerStatus, shiftStatus, winningAccept } from "@/domain/lifecycle";
+import { eligibilityFor, eligibleWorkerIds } from "@/domain/rules";
+import { feedFor, type World } from "@/domain/selectors";
+import type { DeclineReason, DemoEvent, ISODateTime, Seed } from "@/domain/types";
+import { seed as defaultSeed } from "@/seed/seed";
+
+/** The undo window, in real milliseconds (not the simulated clock). */
+export const UNDO_MS = 10_000;
+
+export type DemoState = {
+  seed: Seed;
+  events: DemoEvent[];
+  now: ISODateTime; // simulated clock
+  viewerWorkerId: string; // whose phone the worker pane shows
+  undo: { shiftId: string; workerId: string; expiresAtMs: number } | null; // real time
+  banner: { text: string; urgent: boolean } | null;
+  aiSummaryEnabled: boolean; // T11 is deferred: always false for now
+};
+
+export type DemoActions = {
+  openShift(shiftId: string): void;
+  markSeen(shiftId: string): void;
+  accept(shiftId: string): "accepted" | "lost";
+  undoAccept(): void;
+  decline(shiftId: string, reason?: DeclineReason): void;
+  markUnavailable(start: ISODateTime, end: ISODateTime): void;
+  cancelMyShift(shiftId: string, reason: string): void;
+  widen(shiftId: string): void;
+  withdraw(shiftId: string): void;
+  simulateOtherAccept(shiftId: string): void;
+  advanceClock(minutes: number): void;
+  setViewer(workerId: string): void;
+  dismissBanner(): void;
+  reset(): void;
+};
+
+export type DemoStore = DemoState & DemoActions;
+
+export const worldOf = (s: Pick<DemoState, "seed" | "events" | "now">): World => ({ seed: s.seed, events: s.events, now: s.now });
+
+function initialState(seed: Seed): DemoState {
+  return {
+    seed,
+    events: [...seed.events],
+    now: seed.startAt,
+    viewerWorkerId: "w-priya",
+    undo: null,
+    banner: null,
+    aiSummaryEnabled: false,
+  };
+}
+
+export function createDemoStore(seed: Seed = defaultSeed) {
+  let undoTimer: ReturnType<typeof setTimeout> | null = null;
+  const clearUndoTimer = () => {
+    if (undoTimer) clearTimeout(undoTimer);
+    undoTimer = null;
+  };
+
+  return createStore<DemoStore>()((set, get) => {
+    const append = (...events: DemoEvent[]) => set((s) => ({ events: [...s.events, ...events] }));
+    const shiftById = (id: string) => get().seed.shifts.find((x) => x.id === id);
+
+    /** One banner per batch that reaches the viewer, counting all their unseen offers. */
+    const bannerAfter = (shiftId: string, workerIds: string[]) => {
+      const s = get();
+      if (!workerIds.includes(s.viewerWorkerId)) return;
+      const unseen = feedFor(worldOf(s), s.viewerWorkerId).flatMap((d) => d.items).filter((i) => i.offerStatus === "sent").length;
+      if (unseen === 0) return;
+      const shift = shiftById(shiftId)!;
+      set({
+        banner: {
+          text: `${unseen} new ${unseen === 1 ? "shift" : "shifts"} you can take`,
+          urgent: hoursBetween(s.now, shift.start) <= AT_RISK_HOURS,
+        },
+      });
+    };
+
+    /** Sends offers to every eligible worker in a pool, leaving out anyone listed. */
+    const sendOffers = (shiftId: string, pool: "team" | "marketplace", leaveOut: string[] = []) => {
+      const s = get();
+      const poolIds = new Set(s.seed.workers.filter((w) => w.pool === pool).map((w) => w.id));
+      const workerIds = eligibleWorkerIds(s.seed, s.events, shiftId).filter((id) => poolIds.has(id) && !leaveOut.includes(id));
+      if (workerIds.length === 0) return;
+      append({ type: "OffersSent", at: s.now, shiftId, workerIds, pool });
+      bannerAfter(shiftId, workerIds);
+    };
+
+    return {
+      ...initialState(seed),
+
+      openShift(shiftId) {
+        const s = get();
+        if (!shiftById(shiftId) || s.events.some((e) => e.type === "ShiftOpened" && e.shiftId === shiftId)) return;
+        append({ type: "ShiftOpened", at: s.now, shiftId });
+        sendOffers(shiftId, "team");
+      },
+
+      markSeen(shiftId) {
+        const s = get();
+        if (offerStatus(s.events, shiftId, s.viewerWorkerId) !== "sent") return;
+        append({ type: "OfferSeen", at: s.now, shiftId, workerId: s.viewerWorkerId });
+      },
+
+      accept(shiftId) {
+        const s = get();
+        const shift = shiftById(shiftId);
+        const live = shift && ["open", "offered", "at_risk"].includes(shiftStatus(s.events, shift, s.now));
+        const offer = offerStatus(s.events, shiftId, s.viewerWorkerId);
+        // In one store this check-then-append is atomic; a server would need a conditional write.
+        if (!live || (offer !== "sent" && offer !== "seen")) return "lost";
+        const workerId = s.viewerWorkerId;
+        append({ type: "OfferAccepted", at: s.now, shiftId, workerId });
+        clearUndoTimer();
+        set({ undo: { shiftId, workerId, expiresAtMs: Date.now() + UNDO_MS } });
+        undoTimer = setTimeout(() => {
+          undoTimer = null;
+          if (get().undo?.shiftId === shiftId) set({ undo: null });
+        }, UNDO_MS);
+        return "accepted";
+      },
+
+      undoAccept() {
+        const { undo, events, now } = get();
+        if (!undo || Date.now() >= undo.expiresAtMs) return;
+        clearUndoTimer();
+        set({ undo: null });
+        if (winningAccept(events, undo.shiftId)?.workerId !== undo.workerId) return;
+        append({ type: "AcceptUndone", at: now, shiftId: undo.shiftId, workerId: undo.workerId });
+      },
+
+      decline(shiftId, reason) {
+        const s = get();
+        const offer = offerStatus(s.events, shiftId, s.viewerWorkerId);
+        if (offer !== "sent" && offer !== "seen") return;
+        append({ type: "OfferDeclined", at: s.now, shiftId, workerId: s.viewerWorkerId, ...(reason ? { reason } : {}) });
+      },
+
+      markUnavailable(start, end) {
+        const s = get();
+        append({ type: "UnavailabilityAdded", at: s.now, workerId: s.viewerWorkerId, start, end });
+      },
+
+      cancelMyShift(shiftId, reason) {
+        const s = get();
+        const workerId = s.viewerWorkerId;
+        // Only shifts taken through an offer; rostered shifts are out of scope for the demo.
+        if (winningAccept(s.events, shiftId)?.workerId !== workerId) return;
+        if (s.undo?.shiftId === shiftId) {
+          clearUndoTimer();
+          set({ undo: null });
+        }
+        append({ type: "ShiftCancelledByWorker", at: s.now, shiftId, workerId, reason });
+        sendOffers(shiftId, "team", [workerId]);
+      },
+
+      widen(shiftId) {
+        const s = get();
+        const shift = shiftById(shiftId);
+        if (!shift || !["open", "offered", "at_risk"].includes(shiftStatus(s.events, shift, s.now))) return;
+        if (s.events.some((e) => e.type === "ShiftWidened" && e.shiftId === shiftId)) return;
+        append({ type: "ShiftWidened", at: s.now, shiftId });
+        sendOffers(shiftId, "marketplace");
+      },
+
+      withdraw(shiftId) {
+        const s = get();
+        const shift = shiftById(shiftId);
+        if (!shift || shiftStatus(s.events, shift, s.now) === "withdrawn") return;
+        append({ type: "ShiftWithdrawn", at: s.now, shiftId });
+      },
+
+      simulateOtherAccept(shiftId) {
+        const s = get();
+        const shift = shiftById(shiftId);
+        if (!shift || !["open", "offered", "at_risk"].includes(shiftStatus(s.events, shift, s.now))) return;
+        const offered = s.events.flatMap((e) => (e.type === "OffersSent" && e.shiftId === shiftId ? e.workerIds : []));
+        const other = offered.find((id) => {
+          if (id === s.viewerWorkerId) return false;
+          const offer = offerStatus(s.events, shiftId, id);
+          return (offer === "sent" || offer === "seen") && eligibilityFor(s.seed, s.events, id, shiftId).eligible;
+        });
+        if (other) append({ type: "OfferAccepted", at: s.now, shiftId, workerId: other });
+      },
+
+      advanceClock(minutes) {
+        set((s) => ({ now: addMinutes(s.now, minutes) }));
+      },
+
+      setViewer(workerId) {
+        if (!get().seed.workers.some((w) => w.id === workerId)) return;
+        set({ viewerWorkerId: workerId, banner: null });
+      },
+
+      dismissBanner() {
+        set({ banner: null });
+      },
+
+      reset() {
+        clearUndoTimer();
+        set(initialState(get().seed));
+      },
+    };
+  });
+}
+
+export type DemoStoreApi = ReturnType<typeof createDemoStore>;
+
+/** The app's one store. Tests make their own with createDemoStore(). */
+export const demoStore = createDemoStore();
+
+export function useDemoStore<T>(selector: (s: DemoStore) => T): T {
+  return useStore(demoStore, selector);
+}
