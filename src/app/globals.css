@@ -28,9 +28,37 @@
   --radius-pill: var(--radius-pill);
   --shadow-sheet: var(--shadow-sheet);
   --spacing-tap: var(--tap-min);
+
+  /* Type styles from design/tokens.json (text-offer-time, text-meta, ...). */
+  --text-offer-time: 22px;
+  --text-offer-time--line-height: 28px;
+  --text-offer-time--font-weight: 700;
+  --text-body: 16px;
+  --text-body--line-height: 22px;
+  --text-meta: 14px;
+  --text-meta--line-height: 20px;
+  --text-label: 12px;
+  --text-label--line-height: 16px;
+  --text-label--font-weight: 600;
+  --text-label--letter-spacing: 0.06em;
+  --text-page-title: 24px;
+  --text-page-title--line-height: 32px;
+  --text-page-title--font-weight: 700;
+  --text-card-time: 18px;
+  --text-card-time--line-height: 24px;
+  --text-card-time--font-weight: 700;
+  --text-card-stat: 14px;
+  --text-card-stat--line-height: 20px;
+  --text-card-stat--font-weight: 500;
+  --text-chip: 13px;
+  --text-chip--line-height: 18px;
+  --text-chip--font-weight: 600;
 }
 
-html { background: var(--bg); color: var(--ink); font-family: var(--font-sans); }
+/* Inter is self-hosted by next/font (see layout.tsx); the token stack is the fallback. */
+:root { --font-sans: var(--font-inter), Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+
+html { background: var(--bg); color: var(--ink); font-family: var(--font-sans); -webkit-text-size-adjust: 100%; }
 body { margin: 0; font-variant-numeric: tabular-nums; }
 
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -38,3 +66,6 @@ body { margin: 0; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }

@@ -45,3 +45,12 @@ describe("addMinutes", () => {
     expect(addMinutes("2027-04-04T01:00:00+11:00", 180)).toBe("2027-04-04T03:00:00+10:00");
   });
 });
+
+describe("day labels", () => {
+  it("formats a day as weekday, date and month, and knows today", async () => {
+    const { formatDay, isSameDay } = await import("@/domain/clock");
+    expect(formatDay("2027-01-14T07:00:00+11:00")).toBe("Thu 14 Jan");
+    expect(isSameDay("2027-01-14T23:00:00+11:00", "2027-01-14T06:00:00+11:00")).toBe(true);
+    expect(isSameDay("2027-01-15T00:00:00+11:00", "2027-01-14T23:59:00+11:00")).toBe(false);
+  });
+});

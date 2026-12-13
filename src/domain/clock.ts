@@ -115,3 +115,17 @@ export function toMelbourneISO(ms: number): ISODateTime {
 export function addMinutes(iso: ISODateTime, minutes: number): ISODateTime {
   return toMelbourneISO(toMs(iso) + minutes * 60_000);
 }
+
+const dayFormatter = new Intl.DateTimeFormat("en-AU", { timeZone: TIME_ZONE, weekday: "short", day: "numeric", month: "short" });
+
+/** "Thu 14 Jan" */
+export function formatDay(iso: ISODateTime): string {
+  const parts = dayFormatter.formatToParts(toMs(iso));
+  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${get("weekday")} ${get("day")} ${get("month")}`;
+}
+
+/** Same Melbourne calendar day. */
+export function isSameDay(a: ISODateTime, b: ISODateTime): boolean {
+  return localDate(a) === localDate(b);
+}
