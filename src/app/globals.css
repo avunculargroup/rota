@@ -1,0 +1,40 @@
+@import "tailwindcss";
+@import "../styles/tokens.css";
+
+/* Expose the Rota tokens to Tailwind utilities (bg-surface, text-muted, rounded-md, p-4 ...). */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-sunk: var(--surface-sunk);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-on-dark: var(--accent-on-dark);
+  --color-status-open: var(--status-open);
+  --color-status-offered: var(--status-offered);
+  --color-status-risk: var(--status-risk);
+  --color-status-risk-soft: var(--status-risk-soft);
+  --color-status-filled: var(--status-filled);
+  --color-status-filled-soft: var(--status-filled-soft);
+  --color-focus: var(--focus);
+  --font-sans: var(--font-sans);
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-pill: var(--radius-pill);
+  --shadow-sheet: var(--shadow-sheet);
+  --spacing-tap: var(--tap-min);
+}
+
+html { background: var(--bg); color: var(--ink); font-family: var(--font-sans); }
+body { margin: 0; font-variant-numeric: tabular-nums; }
+
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

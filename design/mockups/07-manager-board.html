@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Manager open shifts board</title>
+<!-- Static export of the Rota mockup for reference. Inline styles use the values in ../tokens.json. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#2F55D4}a:hover{color:#1F3FA8}
+</style>
+</head>
+<body>
+<div style="min-height: 900px; box-sizing: border-box; background: #F6F6F3; font-family: Inter, system-ui, sans-serif; color: #1C1F23; font-variant-numeric: tabular-nums">
+  <header style="background: #FFFFFF; border-bottom: 1px solid #E2E4E8; padding: 20px 32px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px">
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 700">Open shifts</h1>
+      <span style="font-size: 14px; color: #5B6470">Thu 14 Jan, 6:20 am · sample data</span>
+    </div>
+    <nav aria-label="Sites" style="display: flex; flex-wrap: wrap; gap: 8px">
+      <a href="#" aria-current="page" style="min-height: 40px; display: inline-flex; align-items: center; padding: 0 16px; border-radius: 999px; background: #1C1F23; color: #FFFFFF; font-size: 14px; font-weight: 600; text-decoration: none">All sites</a>
+      <a href="#" style="min-height: 40px; display: inline-flex; align-items: center; padding: 0 16px; border-radius: 999px; border: 1.5px solid #8A919C; color: #1C1F23; font-size: 14px; font-weight: 600; text-decoration: none">Northcote</a>
+      <a href="#" style="min-height: 40px; display: inline-flex; align-items: center; padding: 0 16px; border-radius: 999px; border: 1.5px solid #8A919C; color: #1C1F23; font-size: 14px; font-weight: 600; text-decoration: none">Brunswick</a>
+      <a href="#" style="min-height: 40px; display: inline-flex; align-items: center; padding: 0 16px; border-radius: 999px; border: 1.5px solid #8A919C; color: #1C1F23; font-size: 14px; font-weight: 600; text-decoration: none">Coburg</a>
+    </nav>
+  </header>
+  <main style="max-width: 1440px; margin: 0 auto; padding: 24px 32px 32px; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+
+    <section aria-labelledby="col-risk" style="flex: 1 1 280px; min-width: 0; background: #EFEFEB; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 12px">
+      <h2 id="col-risk" style="margin: 0; padding: 4px 4px 8px; border-bottom: 3px solid #A24B00; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #A24B00">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M8 2.5 14 13H2Z"/><path d="M8 6.5v3"/><path d="M8 11.4v.1"/></svg>At risk · 1</h2>
+      <article style="background: #FFFFFF; border: 2px solid #A24B00; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 18px; line-height: 24px; font-weight: 700">Tonight, 3 pm – 11 pm</span>
+        <span style="font-size: 14px; line-height: 20px; color: #5B6470">Brunswick · Kitchen hand · starts in 9 h</span>
+        <span style="font-size: 14px; line-height: 20px; font-weight: 500">6 offered · 5 seen · 4 declined</span>
+        <span style="font-size: 14px; line-height: 20px; font-weight: 500">3 said too far · 1 already busy</span>
+        <a href="#" style="font-size: 14px; line-height: 20px; font-weight: 500; text-underline-offset: 3px">Why weren’t others offered?</a>
+        <a href="#" style="margin-top: 8px; min-height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 999px; background: #2F55D4; color: #FFFFFF; font-size: 15px; font-weight: 600; text-decoration: none">Offer to marketplace</a>
+      </article>
+      <div role="dialog" aria-label="Not offered" style="background: #FFFFFF; border: 1px solid #E2E4E8; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 8px 24px rgba(28,31,35,0.10)">
+        <span style="font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #5B6470">Not offered</span>
+        <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600">Tom B.</span><span style="font-size: 14px; color: #5B6470">Would go over 38 hours</span></div>
+        <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600">Kate M.</span><span style="font-size: 14px; color: #5B6470">Less than 10 h break after Wednesday shift</span></div>
+        <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600">Jordan K.</span><span style="font-size: 14px; color: #5B6470">Unavailable Thursday</span></div>
+      </div>
+    </section>
+
+    <section aria-labelledby="col-open" style="flex: 1 1 280px; min-width: 0; background: #EFEFEB; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 12px">
+      <h2 id="col-open" style="margin: 0; padding: 4px 4px 8px; border-bottom: 2px solid #E2E4E8; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #5B6470">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/></svg>Open · 1</h2>
+      <article style="background: #FFFFFF; border: 1px solid #E2E4E8; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 18px; line-height: 24px; font-weight: 700">Sat, 7 am – 3 pm</span>
+        <span style="font-size: 14px; line-height: 20px; color: #5B6470">Coburg · Personal care</span>
+        <span style="font-size: 14px; line-height: 20px; font-weight: 500">Checking who can take it</span>
+      </article>
+    </section>
+
+    <section aria-labelledby="col-offered" style="flex: 1 1 280px; min-width: 0; background: #EFEFEB; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 12px">
+      <h2 id="col-offered" style="margin: 0; padding: 4px 4px 8px; border-bottom: 2px solid #E2E4E8; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #2F55D4">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5"/></svg>Offered · 2</h2>
+      <article style="background: #FFFFFF; border: 1px solid #E2E4E8; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 18px; line-height: 24px; font-weight: 700">Fri, 3 pm – 11 pm</span>
+        <span style="font-size: 14px; line-height: 20px; color: #5B6470">Northcote · Personal care</span>
+        <span style="font-size: 14px; line-height: 20px; font-weight: 500">5 offered · 3 seen · no declines</span>
+      </article>
+      <article style="background: #FFFFFF; border: 1px solid #E2E4E8; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 18px; line-height: 24px; font-weight: 700">Sun, 7 am – 3 pm</span>
+        <span style="font-size: 14px; line-height: 20px; color: #5B6470">Coburg · Cleaner</span>
+        <span style="font-size: 14px; line-height: 20px; font-weight: 500">4 offered · 1 declined: already busy</span>
+      </article>
+    </section>
+
+    <section aria-labelledby="col-filled" style="flex: 1 1 280px; min-width: 0; background: #EFEFEB; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 12px">
+      <h2 id="col-filled" style="margin: 0; padding: 4px 4px 8px; border-bottom: 2px solid #E2E4E8; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #1A6B43">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8.5 3 3 7-7"/></svg>Filled · 2</h2>
+      <article style="background: #FFFFFF; border: 2px solid #1A6B43; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+        <span style="align-self: flex-start; height: 24px; display: inline-flex; align-items: center; padding: 0 8px; border-radius: 8px; background: #E3F2EA; color: #1A6B43; font-size: 12px; font-weight: 600">Just now</span>
+        <span style="font-size: 18px; line-height: 24px; font-weight: 700">Thu, 7 am – 3 pm</span>
+        <span style="font-size: 14px; line-height: 20px; color: #5B6470">Northcote · Personal care</span>
+        <span style="font-size: 14px; line-height: 20px; font-weight: 500">Filled by Priya S. in 11 min</span>
+      </article>
+      <article style="background: #FFFFFF; border: 1px solid #E2E4E8; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 18px; line-height: 24px; font-weight: 700">Fri, 7 am – 3 pm</span>
+        <span style="font-size: 14px; line-height: 20px; color: #5B6470">Coburg · Kitchen hand</span>
+        <span style="font-size: 14px; line-height: 20px; font-weight: 500">Filled by Sam T. in 12 min</span>
+      </article>
+      <p style="margin: 4px 4px 0; font-size: 14px; color: #5B6470">Closed today: 1 expired</p>
+    </section>
+  </main>
+</div>
+</body>
+</html>
