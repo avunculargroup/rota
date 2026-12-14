@@ -223,3 +223,13 @@ describe("shift details", () => {
     expect(alsoOn(start, "sh-wed-night-cbg", "w-lena")).toEqual([]);
   });
 });
+
+describe("unavailabilityFor", () => {
+  it("lists seeded and newly marked windows, soonest first", async () => {
+    const { unavailabilityFor } = await import("@/domain/selectors");
+    expect(unavailabilityFor(start, "w-jordan")).toEqual([{ workerId: "w-jordan", start: t("00:00"), end: t("00:00", "2027-01-15") }]);
+    expect(unavailabilityFor(start, "w-zoe")).toEqual([]);
+    const marked = with_(start, { type: "UnavailabilityAdded", at: t("06:11"), workerId: "w-zoe", start: t("07:00"), end: t("15:00") });
+    expect(unavailabilityFor(marked, "w-zoe")).toEqual([{ workerId: "w-zoe", start: t("07:00"), end: t("15:00") }]);
+  });
+});

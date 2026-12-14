@@ -1,3 +1,4 @@
+import { StoreHandle } from "@/components/demo/StoreHandle";
 import { Board } from "@/components/manager/Board";
 import { Phone } from "@/components/worker/Phone";
 
@@ -12,6 +13,7 @@ export default function Home() {
         <Board />
         <Phone />
       </div>
+      <StoreHandle />
     </main>
   );
 }

@@ -78,3 +78,11 @@ describe("board labels", () => {
     expect(formatDuration(60 * 49)).toBe("2 days");
   });
 });
+
+describe("formatWindow", () => {
+  it("says all day for a whole Melbourne day, otherwise the times", async () => {
+    const { formatWindow } = await import("@/domain/clock");
+    expect(formatWindow("2027-01-14T00:00:00+11:00", "2027-01-15T00:00:00+11:00")).toBe("Thu 14 Jan, all day");
+    expect(formatWindow("2027-01-14T07:00:00+11:00", "2027-01-14T15:00:00+11:00")).toBe("Thu 14 Jan, 7 am – 3 pm");
+  });
+});

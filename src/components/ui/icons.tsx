@@ -28,3 +28,16 @@ export const RiskIcon = ({ className, size = 16 }: IconProps) => (
 export const FilledIcon = ({ className, size = 16 }: IconProps) => (
   <svg {...base(size)} className={className}><path d="m3 8.5 3 3 7-7" /></svg>
 );
+
+export const BellIcon = ({ className, size = 18 }: IconProps) => (
+  <svg {...base(size)} className={className}><path d="M8 2.5a4 4 0 0 0-4 4V9l-1.5 2.5h11L12 9V6.5a4 4 0 0 0-4-4ZM6.5 13.5a1.5 1.5 0 0 0 3 0" /></svg>
+);
+export const ChevronRightIcon = ({ className, size = 18 }: IconProps) => (
+  <svg {...base(size)} className={className}><path d="m6 3.5 4.5 4.5L6 12.5" /></svg>
+);
+export const ChevronDownIcon = ({ className, size = 18 }: IconProps) => (
+  <svg {...base(size)} className={className}><path d="m3.5 6 4.5 4.5L12.5 6" /></svg>
+);
+export const Spinner = ({ className, size = 16 }: IconProps) => (
+  <svg {...base(size)} className={`motion-safe:animate-spin ${className ?? ""}`}><path d="M8 2a6 6 0 1 1-6 6" /></svg>
+);

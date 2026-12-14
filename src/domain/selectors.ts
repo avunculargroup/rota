@@ -4,7 +4,7 @@ import { formatTime, hoursBetween, localDate, overlaps, toMelbourneISO, toMs } f
 import { acceptedBy, isOpened, offerStatus, shiftStatus, winningAccept } from "./lifecycle";
 import { eligibilityFor } from "./rules";
 import type {
-  DeclineReason, DemoEvent, ISODateTime, OfferStatus, Role, Seed, Shift, ShiftStatus, Site, Worker,
+  DeclineReason, DemoEvent, ISODateTime, OfferStatus, Role, Seed, Shift, ShiftStatus, Site, Unavailability, Worker,
 } from "./types";
 
 export type World = { seed: Seed; events: DemoEvent[]; now: ISODateTime };
@@ -285,4 +285,14 @@ export function alsoOn(world: World, shiftId: string, viewerId: string): string[
     if (overlaps(other.start, other.end, shift.start, shift.end)) names.add(workerId);
   }
   return seed.workers.filter((w) => names.has(w.id)).map((w) => w.firstName);
+}
+
+/** The worker's unavailable windows, seeded and newly marked, soonest first. */
+export function unavailabilityFor(world: World, workerId: string): Unavailability[] {
+  return [
+    ...world.seed.unavailability.filter((u) => u.workerId === workerId),
+    ...world.events.flatMap((e) =>
+      e.type === "UnavailabilityAdded" && e.workerId === workerId ? [{ workerId, start: e.start, end: e.end }] : [],
+    ),
+  ].sort((a, b) => toMs(a.start) - toMs(b.start));
 }

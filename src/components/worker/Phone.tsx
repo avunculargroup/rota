@@ -1,8 +1,11 @@
 "use client";
-import { useMemo, useState } from "react";
-import { alsoOn, feedFor, myShifts, suggestedBreak } from "@/domain/selectors";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { alsoOn, feedFor, myShifts, notShownFor, similarShifts, suggestedBreak, unavailabilityFor } from "@/domain/selectors";
 import { useDemoStore, worldOf } from "@/store/useDemoStore";
 import { cn } from "../ui/cn";
+import { AvailabilitySheet } from "./AvailabilitySheet";
+import { Banner } from "./Banner";
+import { CancelSheet } from "./CancelSheet";
 import { DeclineSheet } from "./DeclineSheet";
 import { Feed } from "./Feed";
 import { MyShifts } from "./MyShifts";
@@ -16,6 +19,9 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "mine", label: "My shifts" },
 ];
 
+/** How long Accept shows its pending state, like a request on a slow connection. */
+export const PENDING_MS = 700;
+
 /** The worker's phone: a 390 × 844 frame showing whoever the viewer is. */
 export function Phone() {
   const seed = useDemoStore((s) => s.seed);
@@ -23,25 +29,46 @@ export function Phone() {
   const now = useDemoStore((s) => s.now);
   const viewerId = useDemoStore((s) => s.viewerWorkerId);
   const undo = useDemoStore((s) => s.undo);
+  const banner = useDemoStore((s) => s.banner);
   const accept = useDemoStore((s) => s.accept);
   const decline = useDemoStore((s) => s.decline);
   const markSeen = useDemoStore((s) => s.markSeen);
   const markUnavailable = useDemoStore((s) => s.markUnavailable);
   const undoAccept = useDemoStore((s) => s.undoAccept);
+  const cancelMyShift = useDemoStore((s) => s.cancelMyShift);
+  const dismissBanner = useDemoStore((s) => s.dismissBanner);
 
   const [screen, setScreen] = useState<HTMLElement | null>(null);
   const [tab, setTab] = useState<Tab>("open");
   const [detailId, setDetailId] = useState<string | null>(null);
   const [declineId, setDeclineId] = useState<string | null>(null);
+  const [cancelId, setCancelId] = useState<string | null>(null);
+  const [availabilityOpen, setAvailabilityOpen] = useState(false);
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const pendingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const world = useMemo(() => worldOf({ seed, events, now }), [seed, events, now]);
   const viewer = seed.workers.find((w) => w.id === viewerId)!;
   const name = `${viewer.firstName} ${viewer.lastInitial}.`;
   const days = useMemo(() => feedFor(world, viewerId), [world, viewerId]);
   const mine = useMemo(() => myShifts(world, viewerId), [world, viewerId]);
+  const notShown = useMemo(() => notShownFor(world, viewerId), [world, viewerId]);
   const items = days.flatMap((d) => d.items);
-  const detail = items.find((i) => i.shift.id === detailId) ?? null;
+  const detail = items.find((i) => i.shift.id === detailId && (i.offerStatus === "sent" || i.offerStatus === "seen")) ?? null;
   const declining = items.find((i) => i.shift.id === declineId) ?? null;
+  const cancelling = mine.find((m) => m.shift.id === cancelId) ?? null;
+
+  // A new viewer starts on a clean phone.
+  useEffect(() => {
+    if (pendingTimer.current) clearTimeout(pendingTimer.current);
+    setPendingId(null);
+    setDetailId(null);
+    setDeclineId(null);
+    setCancelId(null);
+    setAvailabilityOpen(false);
+    setTab("open");
+  }, [viewerId]);
+  useEffect(() => () => void (pendingTimer.current && clearTimeout(pendingTimer.current)), []);
 
   const open = (shiftId: string) => {
     markSeen(shiftId);
@@ -50,6 +77,17 @@ export function Phone() {
   const startDecline = (shiftId: string) => {
     setDetailId(null);
     setDeclineId(shiftId);
+  };
+  // Pending, then confirmed (undo toast) or lost (the card turns to "Just filled").
+  const startAccept = (shiftId: string) => {
+    if (pendingId) return;
+    setDetailId(null);
+    setPendingId(shiftId);
+    pendingTimer.current = setTimeout(() => {
+      pendingTimer.current = null;
+      accept(shiftId);
+      setPendingId(null);
+    }, PENDING_MS);
   };
 
   return (
@@ -92,6 +130,8 @@ export function Phone() {
             </div>
           </header>
 
+          {tab === "open" && <Banner banner={banner} onDismiss={dismissBanner} />}
+
           <div
             id="phone-panel"
             role="tabpanel"
@@ -99,13 +139,23 @@ export function Phone() {
             className="flex-1 overflow-y-auto px-4 pt-4 pb-24"
           >
             {tab === "open" ? (
-              <Feed days={days} now={now} onOpen={open} onAccept={(id) => accept(id)} onDecline={startDecline} />
+              <Feed
+                days={days}
+                now={now}
+                pendingId={pendingId}
+                similarFor={(id) => similarShifts(world, viewerId, id)}
+                notShown={notShown}
+                onOpen={open}
+                onAccept={startAccept}
+                onDecline={startDecline}
+                onAvailability={() => setAvailabilityOpen(true)}
+              />
             ) : (
-              <MyShifts shifts={mine} now={now} />
+              <MyShifts shifts={mine} now={now} onCancel={setCancelId} />
             )}
           </div>
 
-          <UndoToast undo={undo} events={events} onUndo={undoAccept} />
+          <UndoToast undo={undo?.workerId === viewerId ? undo : null} events={events} onUndo={undoAccept} />
 
           <OfferDetail
             item={detail}
@@ -113,11 +163,7 @@ export function Phone() {
             breakLine={detail ? suggestedBreak(detail.shift) : null}
             alsoOn={detail ? alsoOn(world, detail.shift.id, viewerId) : []}
             onClose={() => setDetailId(null)}
-            onAccept={() => {
-              if (!detail) return;
-              setDetailId(null);
-              accept(detail.shift.id);
-            }}
+            onAccept={() => detail && startAccept(detail.shift.id)}
             onDecline={() => detail && startDecline(detail.shift.id)}
           />
           <DeclineSheet
@@ -131,6 +177,21 @@ export function Phone() {
               if (mark) markUnavailable(declining.shift.start, declining.shift.end);
               setDeclineId(null);
             }}
+          />
+          <CancelSheet
+            key={cancelId ?? "none-cancel"}
+            shift={cancelling?.shift ?? null}
+            site={cancelling?.site ?? null}
+            onClose={() => setCancelId(null)}
+            onCancel={(reason) => {
+              if (cancelling) cancelMyShift(cancelling.shift.id, reason);
+              setCancelId(null);
+            }}
+          />
+          <AvailabilitySheet
+            open={availabilityOpen}
+            windows={unavailabilityFor(world, viewerId)}
+            onClose={() => setAvailabilityOpen(false)}
           />
         </div>
       </PhoneScreenContext.Provider>
