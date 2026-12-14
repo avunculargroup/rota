@@ -19,27 +19,39 @@ test("on a phone there's one thing to press, and the sick call plays to the end"
   await expect(story).toBeVisible();
   await story.getByRole("button", { name: "Pause" }).tap();
   const next = story.getByRole("button", { name: "Next" });
-  for (let i = 0; i < 6; i++) await next.tap();
+  for (let i = 0; i < 5; i++) await next.tap();
   await expect(story).toContainText("Step 6 of 8 · waiting for you");
   await expect(story).not.toContainText(/board/i);
+
+  // Waiting: a hint instead of Pause and Next, and the Accept it means is scrolled clear of the bar.
+  await expect(next).toHaveCount(0);
+  await expect(story.getByTestId("story-hint")).toBeVisible();
+  const p = phoneOf(page, "Priya S.");
+  const accept = p.getByRole("article", { name: "Thu 14 Jan, 7 am – 3 pm" }).getByRole("button", { name: "Accept" });
+  await expect(accept).toHaveClass(/story-target/);
+  await expect
+    .poll(async () => {
+      const a = (await accept.boundingBox())!;
+      const b = (await story.boundingBox())!;
+      return a.y > 0 && a.y + a.height <= b.y;
+    })
+    .toBe(true);
 
   // The story bar stays on screen while the feed scrolls under it.
   await page.mouse.wheel(0, 500);
   await expect(story).toBeInViewport();
 
-  const p = phoneOf(page, "Priya S.");
-  await p.getByRole("article", { name: "Thu 14 Jan, 7 am – 3 pm" }).getByRole("button", { name: "Accept" }).tap();
+  await accept.tap();
   await expect(p.getByText("Shift accepted")).toBeVisible();
   const toast = (await p.getByRole("status").filter({ hasText: "Shift accepted" }).boundingBox())!;
   const bar = (await story.boundingBox())!;
   expect(toast.y + toast.height).toBeLessThanOrEqual(bar.y);
 
-  // No board on a phone: the manager widens Brunswick by themselves, so the story finishes.
-  await next.tap();
-  await next.tap();
-  await next.tap();
-  await expect(story).toContainText("Step 8 of 8");
-  await story.getByRole("button", { name: /Switch to Noor/ }).tap();
+  // The story carries on by itself. No board on a phone: the manager widens Brunswick, so it finishes.
+  await expect(story).toContainText("It's yours");
+  await expect(story).toContainText("Step 8 of 8", { timeout: 10_000 });
+  await expect(story.getByRole("button", { name: "Play again" })).toBeVisible();
+  await story.getByRole("button", { name: "Show Noor’s phone" }).tap();
   await expect(phoneOf(page, "Noor A.")).toBeVisible();
   expect(await noSideScroll()).toBe(true);
   await expectNoSeriousA11yIssues(page);

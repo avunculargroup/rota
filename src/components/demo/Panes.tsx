@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { SCENARIO } from "@/domain/scenario";
-import { useDemoStore } from "@/store/useDemoStore";
 import { BoardControls, PhoneControls } from "./PaneControls";
+import { useStory } from "./useStory";
 
 /**
  * From 1024 px up, the board fills the page and the worker's phone is one click away:
@@ -13,15 +12,14 @@ import { BoardControls, PhoneControls } from "./PaneControls";
  */
 export function Panes({ board, phone }: { board: ReactNode; phone: ReactNode }) {
   const [phoneOpen, setPhoneOpen] = useState(false);
-  const scenario = useDemoStore((s) => s.scenario);
+  const story = useStory();
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("phone") === "1") setPhoneOpen(true);
   }, []);
 
   // The story's phone steps (Priya's turn, Noor's offer) bring the phone into view.
-  const current = scenario.waiting ? SCENARIO[scenario.next] : scenario.next > 0 ? SCENARIO[scenario.next - 1] : null;
-  const wantsPhone = Boolean(current?.showsPhone);
+  const wantsPhone = Boolean(story.step?.showsPhone);
   useEffect(() => {
     if (wantsPhone) setPhoneOpen(true);
   }, [wantsPhone]);

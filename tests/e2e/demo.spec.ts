@@ -6,18 +6,39 @@ const board = (page: Page) => page.getByRole("region", { name: "Manager's board"
 const column = (page: Page, name: RegExp) => board(page).getByRole("region", { name });
 const clock = (page: Page) => page.getByTestId("demo-clock");
 const caption = (page: Page) => page.getByTestId("demo-caption");
+const hint = (page: Page) => bar(page).getByTestId("story-hint");
 
-async function stepTimes(page: Page, n: number) {
-  for (let i = 0; i < n; i++) await bar(page).getByRole("button", { name: "Step" }).click();
+/** Play starts the story at step 1; with the page clock installed, Pause holds it there. */
+async function startPaused(page: Page) {
+  await page.clock.install();
+  await page.goto("/?phone=1");
+  await bar(page).getByRole("button", { name: "Play the 6 am sick call" }).click();
+  await bar(page).getByRole("button", { name: "Pause" }).click();
+}
+
+async function nextTimes(page: Page, n: number) {
+  for (let i = 0; i < n; i++) await bar(page).getByRole("button", { name: "Next" }).click();
 }
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/?phone=1");
 });
 
-test("the sick-call scenario runs end to end and waits for the presenter", async ({ page }) => {
-  await expect(clock(page)).toHaveText("Thu 14 Jan, 6 am");
-  await stepTimes(page, 6);
+test("before the story: an intro with one filled button; the phone toggle is an outline button", async ({ page }) => {
+  await page.goto("/");
+  await expect(bar(page)).toContainText("You’re the manager");
+  const play = bar(page).getByRole("button", { name: "Play the 6 am sick call" });
+  await expect(play).toBeVisible();
+  await expect(bar(page).getByRole("button", { name: "Next" })).toHaveCount(0);
+  const toggle = boardControls(page).getByRole("button", { name: "See the worker’s phone" });
+  const bg = (l: typeof play) => l.evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(await bg(toggle)).not.toBe(await bg(play));
+  expect(await bg(toggle)).toBe("rgb(255, 255, 255)");
+});
+
+test("the sick-call scenario runs end to end, waiting for the presenter with a hint", async ({ page }) => {
+  await startPaused(page);
+  await nextTimes(page, 5);
   await expect(clock(page)).toHaveText("Thu 14 Jan, 6:14 am");
   await expect(caption(page)).toContainText("Step 6 of 8 · waiting for you");
 
@@ -25,57 +46,99 @@ test("the sick-call scenario runs end to end and waits for the presenter", async
   await expect(sick).toContainText("4 offered · 4 seen · 2 declined");
   await expect(sick).toContainText("1 said too far · 1 already busy");
 
-  // Waiting: Step does nothing until Priya accepts.
-  await stepTimes(page, 1);
-  await expect(caption(page)).toContainText("Step 6 of 8 · waiting for you");
-
+  // Waiting: no Pause or Next to press, just a hint and the highlighted Accept.
+  await expect(hint(page)).toContainText("Tap Accept on Priya's phone");
+  await expect(bar(page).getByRole("button", { name: "Next" })).toHaveCount(0);
+  await expect(bar(page).getByRole("button", { name: "Pause" })).toHaveCount(0);
   const phone = page.getByRole("region", { name: "Priya S.'s phone" });
-  await phone.getByRole("article", { name: "Thu 14 Jan, 7 am – 3 pm" }).getByRole("button", { name: "Accept" }).click();
-  await expect(column(page, /Filled/).getByRole("article", { name: "Today, 7 am – 3 pm, Northcote" })).toContainText(
-    "Filled by Priya S. in 11 min",
-  );
+  const accept = phone.getByRole("article", { name: "Thu 14 Jan, 7 am – 3 pm" }).getByRole("button", { name: "Accept" });
+  await expect(accept).toHaveClass(/story-target/);
+  await expect(accept).toBeInViewport();
 
-  await stepTimes(page, 2);
+  await accept.click();
+  await page.clock.runFor(1_000); // "Accepting…"
+  const filled = column(page, /Filled/).getByRole("article", { name: "Today, 7 am – 3 pm, Northcote" });
+  await expect(filled).toContainText("Filled by Priya S. in 11 min");
+  await expect(filled).toContainText("Just now");
+  await expect(filled).toBeInViewport(); // the phone is open, and the Filled column is still on screen
+  // The story carries on by itself: it says what happened, then moves to Brunswick.
+  await expect(caption(page)).toContainText("Priya has it");
+  await page.clock.runFor(2_500);
   await expect(clock(page)).toHaveText("Thu 14 Jan, 6:20 am");
   await expect(caption(page)).toContainText("Step 7 of 8 · waiting for you");
-  await column(page, /At risk/).getByRole("button", { name: "Offer to marketplace" }).click();
-  await stepTimes(page, 2);
+  const widen = column(page, /At risk/).getByRole("button", { name: "Offer to marketplace" });
+  await expect(widen).toHaveClass(/story-target/);
+  await widen.click();
+  await page.clock.runFor(2_500);
   await expect(caption(page)).toContainText("Step 8 of 8");
-  await expect(bar(page).getByRole("button", { name: "Step" })).toBeDisabled();
 
-  await phoneControls(page).getByLabel("View as").selectOption({ label: "Noor A." });
+  // The end: no greyed-out Resume. Show Noor's phone, Play again.
+  await expect(bar(page).getByRole("button", { name: "Resume" })).toHaveCount(0);
+  await expect(bar(page).getByRole("button", { name: "Play again" })).toBeEnabled();
+  await bar(page).getByRole("button", { name: "Show Noor’s phone" }).click();
   const noor = page.getByRole("region", { name: "Noor A.'s phone" });
   await expect(noor.getByRole("article").filter({ hasText: "3 pm – 11 pm" })).toContainText("Brunswick");
+  await expect(bar(page).getByRole("button", { name: "Show Noor’s phone" })).toHaveCount(0);
+
+  // Zoe marked all of Thursday unavailable, so no one else can take Noor's shift.
+  const race = phoneControls(page).getByRole("button", { name: "Someone else takes a shift first" });
+  await expect(race).toBeDisabled();
+  await expect(phoneControls(page)).toContainText("No one else can take Noor’s open offers right now.");
+
+  await bar(page).getByRole("button", { name: "Play again" }).click();
+  await expect(caption(page)).toContainText("Step 1 of 8");
+  await expect(bar(page).getByRole("button", { name: "Pause" })).toBeVisible();
 });
 
 test("Play runs the script and holds at the first wait", async ({ page }) => {
   await page.clock.install();
   await page.goto("/?phone=1");
-  await bar(page).getByRole("button", { name: "Play sick call" }).click();
+  await bar(page).getByRole("button", { name: "Play the 6 am sick call" }).click();
   await expect(bar(page).getByRole("button", { name: "Pause" })).toBeVisible();
   await page.clock.runFor(2_500 * 10);
   await expect(caption(page)).toContainText("Step 6 of 8 · waiting for you");
   await expect(clock(page)).toHaveText("Thu 14 Jan, 6:14 am");
 });
 
-test("the clock buttons and Reset", async ({ page }) => {
-  await boardControls(page).getByRole("button", { name: "15 min" }).click();
+test("Skip ahead sits by the clock, and is off while the story plays", async ({ page }) => {
+  const fifteen = bar(page).getByRole("button", { name: "15 min" });
+  await fifteen.click();
   await expect(clock(page)).toHaveText("Thu 14 Jan, 6:15 am");
-  await boardControls(page).getByRole("button", { name: "1 hour" }).click();
+  await bar(page).getByRole("button", { name: "1 hour" }).click();
   await expect(clock(page)).toHaveText("Thu 14 Jan, 7:15 am");
-  await stepTimes(page, 2);
-  await bar(page).getByRole("button", { name: "Reset" }).click();
+  await expect(bar(page)).toContainText("A shift still unfilled 12 hours before it starts goes to At risk.");
+
+  await page.clock.install();
+  await page.goto("/?phone=1");
+  await bar(page).getByRole("button", { name: "Play the 6 am sick call" }).click();
+  await expect(bar(page).getByRole("button", { name: "1 hour" })).toBeDisabled();
+  await expect(bar(page)).toContainText("Off while the story plays");
+  await expect(phoneControls(page).getByRole("button", { name: "Someone else takes a shift first" })).toBeDisabled();
+
+  await bar(page).getByRole("button", { name: "Start over" }).click();
   await expect(clock(page)).toHaveText("Thu 14 Jan, 6 am");
   await expect(caption(page)).toHaveCount(0);
+  await expect(bar(page).getByRole("button", { name: "1 hour" })).toBeEnabled();
   await expect(column(page, /Offered · 2/)).toBeVisible();
 });
 
-test("Someone else takes it: Priya's first live offer goes to another worker", async ({ page }) => {
+test("Someone else takes a shift first: Priya's first live offer goes to another worker", async ({ page }) => {
   const phone = page.getByRole("region", { name: "Priya S.'s phone" });
   const card = phone.getByRole("article").filter({ hasText: "3 pm – 11 pm" }).first();
-  await phoneControls(page).getByRole("button", { name: "Someone else takes it" }).click();
+  await expect(phoneControls(page)).toContainText("Another worker accepts your first open offer");
+  await phoneControls(page).getByRole("button", { name: "Someone else takes a shift first" }).click();
   await expect(card.getByRole("button", { name: "Accept" })).toBeDisabled();
   await expect(card).toContainText("Just filled");
+});
+
+test("the new-shifts banner counts down as Priya takes them", async ({ page }) => {
+  await startPaused(page);
+  await nextTimes(page, 1);
+  const phone = page.getByRole("region", { name: "Priya S.'s phone" });
+  await expect(phone.getByRole("status").filter({ hasText: "new shifts" })).toContainText("3 new shifts");
+  await phone.getByRole("article", { name: "Thu 14 Jan, 7 am – 3 pm" }).getByRole("button", { name: "Accept" }).click();
+  await page.clock.runFor(1_000);
+  await expect(phone.getByRole("status").filter({ hasText: "new shifts" })).toContainText("2 new shifts");
 });
 
 test.describe("below 1024 px", () => {
@@ -91,6 +154,7 @@ test.describe("below 1024 px", () => {
 
 test.describe("the phone on desktop", () => {
   test("starts hidden, opens on request, and the story brings it in for Priya's turn", async ({ page }) => {
+    await page.clock.install();
     await page.goto("/");
     const phone = page.getByRole("region", { name: "Priya S.'s phone" });
     await expect(board(page)).toBeVisible();
@@ -99,10 +163,16 @@ test.describe("the phone on desktop", () => {
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await toggle.click();
     await expect(phone).toBeVisible();
+    // With the phone open at 1440 px, all four columns still sit side by side.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const tops = await board(page).getByRole("heading", { level: 3 }).evaluateAll((hs) => hs.map((h) => h.getBoundingClientRect().top));
+    expect(new Set(tops).size).toBe(1);
     await boardControls(page).getByRole("button", { name: "Hide the phone" }).click();
     await expect(phone).toBeHidden();
 
-    await stepTimes(page, 6);
+    await bar(page).getByRole("button", { name: "Play the 6 am sick call" }).click();
+    await bar(page).getByRole("button", { name: "Pause" }).click();
+    await nextTimes(page, 5);
     await expect(caption(page)).toContainText("Step 6 of 8 · waiting for you");
     await expect(phone).toBeVisible();
   });

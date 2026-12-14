@@ -9,7 +9,9 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("the board starts with every opened shift in its column", async ({ page }) => {
-  await expect(board(page).getByText("Thu 14 Jan, 6 am · sample data")).toBeVisible();
+  // One clock, in the top bar, not repeated on the board.
+  await expect(page.getByTestId("demo-clock")).toHaveText("Thu 14 Jan, 6 am");
+  await expect(board(page).getByText("Thu 14 Jan, 6 am")).toHaveCount(0);
   await expect(column(page, /At risk · 1/)).toBeVisible();
   await expect(column(page, /Open · 8/)).toBeVisible();
   await expect(column(page, /Offered · 2/)).toBeVisible();

@@ -70,3 +70,12 @@ body { margin: 0; font-variant-numeric: tabular-nums; }
 @keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes card-flash { from { box-shadow: 0 0 0 4px var(--accent-soft); background: var(--accent-soft); } to { box-shadow: 0 0 0 0 transparent; background: var(--surface); } }
+
+/* The one button the story is waiting for: a ring that gently pulses (steady with reduced motion). */
+.story-target { box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--focus); }
+@media (prefers-reduced-motion: no-preference) {
+  .story-target { animation: story-pulse 1.6s ease-in-out infinite; }
+}
+@keyframes story-pulse {
+  50% { box-shadow: 0 0 0 3px var(--surface), 0 0 0 9px color-mix(in srgb, var(--focus) 30%, transparent); }
+}

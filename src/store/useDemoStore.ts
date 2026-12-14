@@ -4,9 +4,9 @@ import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import { addMinutes, hoursBetween, toMs } from "@/domain/clock";
 import { AT_RISK_HOURS, offerStatus, shiftStatus, winningAccept } from "@/domain/lifecycle";
-import { eligibilityFor, eligibleWorkerIds } from "@/domain/rules";
+import { eligibleWorkerIds } from "@/domain/rules";
 import { SCENARIO, SCENARIO_STEP_MS, scenarioTime } from "@/domain/scenario";
-import { feedFor, type World } from "@/domain/selectors";
+import { feedFor, otherTaker, type World } from "@/domain/selectors";
 import type { DeclineReason, DemoEvent, ISODateTime, Seed } from "@/domain/types";
 import { seed as defaultSeed } from "@/seed/seed";
 
@@ -19,7 +19,7 @@ export type DemoState = {
   now: ISODateTime; // simulated clock
   viewerWorkerId: string; // whose phone the worker pane shows
   undo: { shiftId: string; workerId: string; expiresAtMs: number } | null; // real time
-  banner: { text: string; urgent: boolean } | null;
+  banner: { text: string; urgent: boolean; shiftIds: string[] } | null; // shiftIds: the new offers it announced
   aiSummaryEnabled: boolean; // T11 is deferred: always false for now
   scenario: { next: number; waiting: boolean; playing: boolean; done: boolean }; // the sick-call script
   scenarioOnPhone: boolean; // no board on screen: the manager's board steps run by themselves
@@ -84,13 +84,14 @@ export function createDemoStore(seed: Seed = defaultSeed) {
     const bannerAfter = (shiftId: string, workerIds: string[]) => {
       const s = get();
       if (!workerIds.includes(s.viewerWorkerId)) return;
-      const unseen = feedFor(worldOf(s), s.viewerWorkerId).flatMap((d) => d.items).filter((i) => i.offerStatus === "sent").length;
-      if (unseen === 0) return;
+      const unseen = feedFor(worldOf(s), s.viewerWorkerId).flatMap((d) => d.items).filter((i) => i.offerStatus === "sent");
+      if (unseen.length === 0) return;
       const shift = shiftById(shiftId)!;
       set({
         banner: {
-          text: `${unseen} new ${unseen === 1 ? "shift" : "shifts"} you can take`,
+          text: `${unseen.length} new ${unseen.length === 1 ? "shift" : "shifts"} you can take`,
           urgent: hoursBetween(s.now, shift.start) <= AT_RISK_HOURS,
+          shiftIds: unseen.map((i) => i.shift.id),
         },
       });
     };
@@ -103,6 +104,22 @@ export function createDemoStore(seed: Seed = defaultSeed) {
       if (workerIds.length === 0) return;
       append({ type: "OffersSent", at: s.now, shiftId, workerIds, pool });
       bannerAfter(shiftId, workerIds);
+    };
+
+    const startPlayTimer = () => {
+      clearPlayTimer();
+      playTimer = setInterval(() => get().step(), SCENARIO_STEP_MS);
+    };
+
+    /** The presenter did what a waiting step asked: move past it, and let the story carry on by itself. */
+    const carryOn = () => {
+      const { scenario } = get();
+      const st = SCENARIO[scenario.next];
+      if (!scenario.waiting || !st?.waitFor?.(worldOf(get()))) return;
+      const done = scenario.next + 1 >= SCENARIO.length;
+      set({ scenario: { next: scenario.next + 1, waiting: false, playing: !done, done } });
+      if (done) clearPlayTimer();
+      else startPlayTimer(); // a full beat to see the result before the next step
     };
 
     return {
@@ -136,6 +153,7 @@ export function createDemoStore(seed: Seed = defaultSeed) {
           undoTimer = null;
           if (get().undo?.shiftId === shiftId) set({ undo: null });
         }, UNDO_MS);
+        carryOn();
         return "accepted";
       },
 
@@ -180,6 +198,7 @@ export function createDemoStore(seed: Seed = defaultSeed) {
         if (s.events.some((e) => e.type === "ShiftWidened" && e.shiftId === shiftId)) return;
         append({ type: "ShiftWidened", at: s.now, shiftId });
         sendOffers(shiftId, "marketplace");
+        carryOn();
       },
 
       withdraw(shiftId) {
@@ -191,14 +210,7 @@ export function createDemoStore(seed: Seed = defaultSeed) {
 
       simulateOtherAccept(shiftId) {
         const s = get();
-        const shift = shiftById(shiftId);
-        if (!shift || !["open", "offered", "at_risk"].includes(shiftStatus(s.events, shift, s.now))) return;
-        const offered = s.events.flatMap((e) => (e.type === "OffersSent" && e.shiftId === shiftId ? e.workerIds : []));
-        const other = offered.find((id) => {
-          if (id === s.viewerWorkerId) return false;
-          const offer = offerStatus(s.events, shiftId, id);
-          return (offer === "sent" || offer === "seen") && eligibilityFor(s.seed, s.events, id, shiftId).eligible;
-        });
+        const other = otherTaker(worldOf(s), shiftId, s.viewerWorkerId);
         if (other) append({ type: "OfferAccepted", at: s.now, shiftId, workerId: other });
       },
 
@@ -243,8 +255,7 @@ export function createDemoStore(seed: Seed = defaultSeed) {
         set({ scenario: { ...s.scenario, playing: true } });
         get().step();
         if (!get().scenario.playing) return;
-        clearPlayTimer();
-        playTimer = setInterval(() => get().step(), SCENARIO_STEP_MS);
+        startPlayTimer();
       },
 
       pause() {

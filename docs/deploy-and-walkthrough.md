@@ -16,10 +16,10 @@ There's no backend and no environment variables, so the default Next.js settings
 Open the link on a real phone and run through this list. The `mobile.spec.ts` test covers the layout at 390 × 844, but not a real device.
 
 - [ ] The page loads with no sideways scrolling.
-- [ ] **Controls** opens the demo controls. **Step** twice shows "Step 2 of 8".
-- [ ] The **Phone** tab shows Priya's phone in full, and Accept shows the undo toast.
-- [ ] **Board** shows the columns. **Offer to marketplace** works with a tap.
-- [ ] **Reset** puts everything back.
+- [ ] **Play the 6 am sick call** starts the story bar. **Pause**, then **Next**, moves one step at a time.
+- [ ] At step 6 the bar shows a hint instead of Pause and Next, and the highlighted **Accept** sits above the bar. Tapping it carries the story on by itself.
+- [ ] At the end, **Show Noor's phone** switches to Noor and **Play again** restarts.
+- [ ] **More** › **Start over** puts everything back.
 
 ## Manual accessibility pass
 
@@ -33,7 +33,7 @@ As the PRD says, this is designed for these users but not tested with them. Say 
 
 ## Record the walkthrough (about 3 minutes)
 
-Use a 1440 × 900 browser window with both panes visible. Press **Reset** first. Press **Step** to move at your own pace, or **Play sick call** to run it hands-free. Play holds at the two waits either way.
+Use a 1440 × 900 browser window. Press **Start over** if the story has run. Press **Play the 6 am sick call**; use **Pause** and **Next** to move at your own pace. At the two waits the controls give way to a hint and the button to press is highlighted; once you press it the story carries on by itself. **Skip ahead** and **Someone else takes a shift first** are off while the story plays.
 
 | Step | Clock | On screen | Say |
 | --- | --- | --- | --- |
@@ -44,7 +44,7 @@ Use a 1440 × 900 browser window with both panes visible. Press **Reset** first.
 | 4–5 | 6:09–6:11 | 1 too far, 1 already busy. Open "Why weren't others offered?" | "Declines are one tap, and the reasons add up. The manager can see why others weren't asked: Jordan is unavailable Thursday." |
 | 6 | 6:14, waits | Tap **Accept** on Priya's phone. Show the undo toast, then Filled by Priya S. in 11 min | "Eleven minutes from offer to cover, with no phone tree." |
 | 7 | 6:20, waits | Brunswick tonight: 3 said too far. Click **Offer to marketplace** | "When the team can't cover it, the manager widens it in one click." |
-| 8 | 6:20 | Switch the phone to Noor A. (marketplace) | "Noor, a marketplace worker with the right certificate, now has the offer." |
-| Race | any | Reset, Step ×2, then **Someone else accepts** | "If two people tap at once, the slower one sees 'Just filled' and similar shifts, not an error." |
+| 8 | 6:20 | Press **Show Noor's phone** (marketplace) | "Noor, a marketplace worker with the right certificate, now has the offer." |
+| Race | any | **Start over**, open a shift, then **Someone else takes a shift first** above the phone | "If two people tap at once, the slower one sees 'Just filled' and similar shifts, not an error." |
 
 Close by saying it's a prototype on sample data, with deterministic rules and no AI, and that it hasn't been tested with users yet.

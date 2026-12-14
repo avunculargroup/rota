@@ -1,10 +1,9 @@
 "use client";
-import type { DemoState } from "@/store/useDemoStore";
 import { cn } from "../ui/cn";
 import { BellIcon, CloseIcon, RiskIcon } from "../ui/icons";
 
 /** One line for a new batch of offers. Urgent styling only when a shift starts soon. */
-export function Banner({ banner, onDismiss }: { banner: DemoState["banner"]; onDismiss: () => void }) {
+export function Banner({ banner, onDismiss }: { banner: { text: string; urgent: boolean } | null; onDismiss: () => void }) {
   return (
     <div aria-live="polite" className="empty:hidden">
       {banner && (

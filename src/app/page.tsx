@@ -2,6 +2,7 @@ import { DemoBar } from "@/components/demo/DemoBar";
 import { MobileDemo } from "@/components/demo/MobileDemo";
 import { Panes } from "@/components/demo/Panes";
 import { StoreHandle } from "@/components/demo/StoreHandle";
+import { StoryScroller } from "@/components/demo/StoryScroller";
 import { Board } from "@/components/manager/Board";
 import { Phone } from "@/components/worker/Phone";
 import { RotaLogo } from "@/components/brand/RotaLogo";
@@ -15,6 +16,7 @@ export default function Home() {
       <DemoBar />
       <MobileDemo />
       <Panes board={<Board />} phone={<Phone />} />
+      <StoryScroller />
       <StoreHandle />
     </main>
   );

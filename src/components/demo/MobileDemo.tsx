@@ -6,11 +6,11 @@ import { SCENARIO } from "@/domain/scenario";
 import { demoStore, useDemoStore } from "@/store/useDemoStore";
 import { Button } from "@/components/ui/Button";
 import { Sheet, SheetClose, SheetDescription, SheetTitle } from "@/components/worker/Sheet";
-import { useRaceShift } from "./useRaceShift";
+import { RaceControl } from "./RaceControl";
+import { useStory } from "./useStory";
 import { WorkerOptions } from "./WorkerOptions";
 
 const PHONE_QUERY = "(max-width: 1023.98px)";
-const NOOR = "w-noor";
 
 /**
  * Below 1024 px: who you are and one thing to press, a story bar pinned to the bottom
@@ -66,11 +66,16 @@ export function MobileDemo() {
   );
 }
 
-/** The sick call's current caption with Pause and Next, pinned to the bottom of the screen. */
+/**
+ * The sick call's current caption, pinned to the bottom of the screen. Pause and Next while it
+ * plays; at a wait, a hint instead (the button it names is highlighted and scrolled clear of the bar).
+ */
 function StoryBar() {
   const now = useDemoStore((s) => s.now);
   const scenario = useDemoStore((s) => s.scenario);
+  const seed = useDemoStore((s) => s.seed);
   const viewerId = useDemoStore((s) => s.viewerWorkerId);
+  const story = useStory();
   const ref = useRef<HTMLElement>(null);
   const { play, pause, step, reset, setViewer } = demoStore.getState();
 
@@ -87,10 +92,12 @@ function StoryBar() {
     };
   }, []);
 
-  const index = scenario.done ? SCENARIO.length - 1 : scenario.waiting ? scenario.next : Math.max(0, scenario.next - 1);
-  const current = SCENARIO[index]!;
-  const say = current.phone?.say ?? current.say;
-  const stepNo = index + 1;
+  const stepViewer = story.step?.viewer ? seed.workers.find((w) => w.id === story.step!.viewer) : undefined;
+  const showPhone = stepViewer && stepViewer.id !== viewerId && (story.waiting || story.done) && (
+    <Button variant={story.done ? "ink" : "secondary"} className="flex-1 px-4" onClick={() => setViewer(stepViewer.id)}>
+      Show {stepViewer.firstName}&rsquo;s phone
+    </Button>
+  );
 
   return (
     <section
@@ -99,41 +106,53 @@ function StoryBar() {
       className="fixed inset-x-0 bottom-0 z-[15] border-t border-line bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-sheet"
     >
       <p className="text-label uppercase text-muted">
-        {formatTime(now)} · Step {stepNo} of {SCENARIO.length}
-        {scenario.waiting ? " · waiting for you" : ""}
+        {formatTime(now)} · Step {Math.max(story.stepNo, 1)} of {SCENARIO.length}
+        {story.waiting ? " · waiting for you" : ""}
       </p>
       <p aria-live="polite" data-testid="story-caption" className="mt-1 text-body">
-        {say}
+        {story.caption ?? SCENARIO[0]!.phone?.say ?? SCENARIO[0]!.say}
       </p>
-      <div className="mt-3 flex gap-2">
-        {scenario.done ? (
-          <>
-            {viewerId !== NOOR && (
-              <Button variant="ink" className="flex-1 px-4" onClick={() => setViewer(NOOR)}>
-                Switch to Noor&rsquo;s phone
+      {story.waiting ? (
+        <div className="mt-3 flex items-center gap-2">
+          {showPhone || (
+            <p data-testid="story-hint" className="text-meta font-semibold text-accent">
+              Tap the highlighted button to carry on.
+            </p>
+          )}
+        </div>
+      ) : (
+        <div className="mt-3 flex gap-2">
+          {story.done ? (
+            <>
+              {showPhone}
+              <Button
+                className="flex-1 px-4"
+                onClick={() => {
+                  reset();
+                  play();
+                }}
+              >
+                Play again
               </Button>
-            )}
-            <Button className="flex-1 px-4" onClick={reset}>
-              Start over
-            </Button>
-          </>
-        ) : (
-          <>
-            {scenario.playing ? (
-              <Button className="flex-1 px-4" onClick={pause}>
-                Pause
+            </>
+          ) : (
+            <>
+              {scenario.playing ? (
+                <Button className="flex-1 px-4" onClick={pause}>
+                  Pause
+                </Button>
+              ) : (
+                <Button className="flex-1 px-4" onClick={play}>
+                  Play
+                </Button>
+              )}
+              <Button variant="ink" className="flex-1 px-4" onClick={step}>
+                Next
               </Button>
-            ) : (
-              <Button className="flex-1 px-4" onClick={play}>
-                Play
-              </Button>
-            )}
-            <Button variant="ink" className="flex-1 px-4" onClick={step}>
-              Next
-            </Button>
-          </>
-        )}
-      </div>
+            </>
+          )}
+        </div>
+      )}
     </section>
   );
 }
@@ -143,8 +162,7 @@ function MoreSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open:
   const seed = useDemoStore((s) => s.seed);
   const now = useDemoStore((s) => s.now);
   const viewerId = useDemoStore((s) => s.viewerWorkerId);
-  const raceShift = useRaceShift();
-  const { reset, setViewer, simulateOtherAccept } = demoStore.getState();
+  const { reset, setViewer } = demoStore.getState();
 
   const row = "border-t border-line py-4";
   const help = "mt-1 text-meta text-muted";
@@ -167,12 +185,7 @@ function MoreSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open:
         </select>
       </div>
 
-      <div className={row}>
-        <Button block disabled={!raceShift} onClick={() => raceShift && simulateOtherAccept(raceShift)}>
-          Someone else takes a shift first
-        </Button>
-        <p className={help}>Another worker accepts your first open offer, so you can see a shift you missed.</p>
-      </div>
+      <RaceControl className={row} buttonClassName="w-full" />
 
       <div className={`${row} flex items-center justify-between gap-3`}>
         <Button

@@ -1,9 +1,10 @@
 "use client";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { formatClock, formatTimeRange, weekdayName } from "@/domain/clock";
+import { formatTimeRange, weekdayName } from "@/domain/clock";
 import { boardColumns, notOffered, type BoardCard } from "@/domain/selectors";
 import { useDemoStore, worldOf } from "@/store/useDemoStore";
+import { useStoryTarget } from "../demo/useStory";
 import { cn } from "../ui/cn";
 import { STATUS, type BoardStatus } from "../ui/StatusBadge";
 import { ShiftCard } from "./ShiftCard";
@@ -21,6 +22,8 @@ export function Board() {
   const now = useDemoStore((s) => s.now);
   const widen = useDemoStore((s) => s.widen);
   const [siteId, setSiteId] = useState("all");
+  const storyTargetId = useStoryTarget("widen");
+  const gridRef = useRef<HTMLDivElement>(null);
 
   const world = useMemo(() => worldOf({ seed, events, now }), [seed, events, now]);
   const board = useMemo(() => boardColumns(world), [world]);
@@ -53,6 +56,16 @@ export function Board() {
     if (messages.length) setAnnouncement(messages.join(". "));
     if (!moved.length) return;
     setHighlighted(new Set(moved));
+    // A shift that's just been filled is the result people are waiting to see: keep it on screen.
+    const filled = moved.find((id) => current.get(id) === "filled");
+    const el = filled ? gridRef.current?.querySelector<HTMLElement>(`[data-shift-id="${filled}"]`) : null;
+    if (el) {
+      const r = el.getBoundingClientRect();
+      if (r.top < 0 || r.bottom > window.innerHeight || r.right > window.innerWidth) {
+        const smooth = window.matchMedia("(prefers-reduced-motion: no-preference)").matches;
+        el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: smooth ? "smooth" : "auto" });
+      }
+    }
     const t = setTimeout(() => setHighlighted(new Set()), HIGHLIGHT_MS);
     return () => clearTimeout(t);
   }, [board]);
@@ -67,12 +80,9 @@ export function Board() {
     .join(" · ");
 
   return (
-    <section aria-label="Manager's board" className="min-w-0 flex-1 overflow-hidden rounded-lg border border-line bg-bg">
+    <section aria-label="Manager's board" className="@container min-w-0 flex-1 overflow-hidden rounded-lg border border-line bg-bg">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-line bg-surface px-6 py-5">
-        <div>
-          <h2 className="text-page-title">Open shifts</h2>
-          <p className="text-meta text-muted">{formatClock(now)} · sample data</p>
-        </div>
+        <h2 className="text-page-title">Open shifts</h2>
         <ToggleGroup.Root
           type="single"
           aria-label="Site"
@@ -95,13 +105,17 @@ export function Board() {
         </ToggleGroup.Root>
       </header>
 
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(232px,1fr))] items-start gap-4 p-4">
+      {/* All four columns side by side whenever they fit, phone open or not, so a filled shift stays in view. */}
+      <div
+        ref={gridRef}
+        className="grid grid-cols-[repeat(auto-fit,minmax(232px,1fr))] items-start gap-4 p-4 @4xl:grid-cols-4 @4xl:gap-2.5 @4xl:p-2.5"
+      >
         {ORDER.map((status) => {
           const cards = board[status].filter(inSite);
           const { word, Icon, text } = STATUS[status];
           const headingId = `col-${status}`;
           return (
-            <section key={status} aria-labelledby={headingId} className="flex flex-col gap-3 rounded-md bg-surface-sunk p-3">
+            <section key={status} aria-labelledby={headingId} className="@container flex flex-col gap-3 rounded-md bg-surface-sunk p-3 @max-[15rem]:p-2">
               <h3
                 id={headingId}
                 className={cn(
@@ -121,6 +135,7 @@ export function Board() {
                   now={now}
                   notOffered={status === "at_risk" || status === "offered" ? notOffered(world, c.shift.id) : []}
                   highlighted={highlighted.has(c.shift.id)}
+                  storyTarget={storyTargetId === c.shift.id}
                   onWiden={() => widen(c.shift.id)}
                 />
               ))}

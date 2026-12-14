@@ -12,6 +12,7 @@ type Props = {
   now: ISODateTime;
   breakLine: string | null;
   alsoOn: string[];
+  storyTarget?: boolean;
   onClose: () => void;
   onAccept: () => void;
   onDecline: () => void;
@@ -21,7 +22,7 @@ const joinNames = (names: string[]) =>
   names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 
 /** The details sheet: everything about one shift, with Decline and Accept at the bottom. */
-export function OfferDetail({ item, now, breakLine, alsoOn, onClose, onAccept, onDecline }: Props) {
+export function OfferDetail({ item, now, breakLine, alsoOn, storyTarget, onClose, onAccept, onDecline }: Props) {
   if (!item) return null;
   const { shift, site, role, source, reason, travelMinutes } = item;
   const rows: [string, string][] = [
@@ -71,7 +72,9 @@ export function OfferDetail({ item, now, breakLine, alsoOn, onClose, onAccept, o
       </dl>
       <div className="mt-6 grid grid-cols-2 gap-3">
         <Button onClick={onDecline}>Decline</Button>
-        <Button variant="primary" onClick={onAccept}>Accept</Button>
+        <Button variant="primary" onClick={onAccept} className={storyTarget ? "story-target" : undefined}>
+          Accept
+        </Button>
       </div>
     </Sheet>
   );

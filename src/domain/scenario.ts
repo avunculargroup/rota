@@ -21,10 +21,19 @@ export type ScenarioStep = {
    * How the step plays on a phone, where there's no board: its own caption, and a board
    * action the manager takes by themselves so the story doesn't stall.
    */
-  phone?: { say?: string; managerWidens?: string };
+  phone?: { say?: string; then?: string; managerWidens?: string };
   /** On desktop, where the phone starts hidden, this step brings it into view. */
   showsPhone?: boolean;
+  /** Whose phone the step is about, so the controls can offer to show it. */
+  viewer?: string;
+  /** A waiting step: the one button the story wants pressed, and a line saying so. */
+  target?: StoryTarget;
+  hint?: string;
+  /** A waiting step's caption once the presenter has done it (phone.then on a phone). */
+  then?: string;
 };
+
+export type StoryTarget = { action: "accept"; shiftId: string; workerId: string } | { action: "widen"; shiftId: string };
 
 const live = (world: World, workerId: string) => {
   const o = offerStatus(world.events, SICK_CALL_SHIFT, workerId);
@@ -70,18 +79,27 @@ export const SCENARIO: ScenarioStep[] = [
     phone: { say: "Zoe declines: she's already busy, and marks Thursday as unavailable." },
     events: (w, at) => {
       if (!live(w, "w-zoe")) return [];
-      const s = shift(w, SICK_CALL_SHIFT);
+      // All of Thursday, as the caption says, so nothing else that day goes to her either.
+      const day = melbourneMidnight(localDate(shift(w, SICK_CALL_SHIFT).start));
+      const nextDay = melbourneMidnight(localDate(day + 36 * 3_600_000));
       return [
         { type: "OfferDeclined", at, shiftId: SICK_CALL_SHIFT, workerId: "w-zoe", reason: "already_busy" },
-        { type: "UnavailabilityAdded", at, workerId: "w-zoe", start: s.start, end: s.end },
+        { type: "UnavailabilityAdded", at, workerId: "w-zoe", start: toMelbourneISO(day), end: toMelbourneISO(nextDay) },
       ];
     },
   },
   {
     time: "06:14",
     say: "Your turn: tap Accept on Priya's phone.",
-    phone: { say: "Your turn: as Priya, tap Accept on Thursday 7 am – 3 pm." },
+    phone: {
+      say: "Your turn: as Priya, tap Accept on Thursday 7 am – 3 pm.",
+      then: "It's yours. Mei's manager sees the shift filled straight away.",
+    },
     showsPhone: true,
+    viewer: "w-priya",
+    target: { action: "accept", shiftId: SICK_CALL_SHIFT, workerId: "w-priya" },
+    hint: "Tap Accept on Priya's phone to carry on.",
+    then: "Priya has it. On the board the shift moves to Filled.",
     waitFor: (w) => shiftStatus(w.events, shift(w, SICK_CALL_SHIFT), w.now) !== "at_risk",
   },
   {
@@ -91,13 +109,17 @@ export const SCENARIO: ScenarioStep[] = [
       say: "Brunswick tonight is at risk: 3 people said it's too far. The manager offers it to the marketplace.",
       managerWidens: AT_RISK_SHIFT,
     },
+    target: { action: "widen", shiftId: AT_RISK_SHIFT },
+    hint: "Click Offer to marketplace on the At risk card to carry on.",
+    then: "Brunswick tonight goes out to the marketplace, so people outside the team can take it.",
     waitFor: (w) => w.events.some((e) => e.type === "ShiftWidened" && e.shiftId === AT_RISK_SHIFT),
   },
   {
     time: "06:20",
-    say: "Noor, a marketplace kitchen hand, now has the offer. Pick Noor A. as the viewer to see it on her phone.",
-    phone: { say: "Noor, a marketplace kitchen hand, now has the offer. Switch to her phone to see it." },
+    say: "Noor, a marketplace kitchen hand, now has the offer. Show Noor's phone to see it.",
+    phone: { say: "Noor, a marketplace kitchen hand, now has the offer. Show her phone to see it." },
     showsPhone: true,
+    viewer: "w-noor",
   },
 ];
 
@@ -105,4 +127,42 @@ export const SCENARIO: ScenarioStep[] = [
 export function scenarioTime(startAt: ISODateTime, time: string): ISODateTime {
   const [h, m] = time.split(":").map(Number) as [number, number];
   return toMelbourneISO(melbourneMidnight(localDate(startAt)) + (h * 60 + m) * 60_000);
+}
+
+export type ScenarioState = { next: number; waiting: boolean; playing: boolean; done: boolean };
+
+/** What the story controls show right now. Desktop and phone read the same view. */
+export type StoryView = {
+  started: boolean; // the story has begun and isn't over
+  done: boolean;
+  step: ScenarioStep | null; // the step on screen
+  stepNo: number; // 1-based; 0 before the story starts
+  caption: string | null;
+  waiting: boolean; // held until the presenter presses `target`
+  target: StoryTarget | null;
+  hint: string | null;
+};
+
+export function storyView(scenario: ScenarioState, onPhone: boolean): StoryView {
+  const { next, waiting, playing, done } = scenario;
+  if (next === 0 && !waiting && !done) {
+    return { started: playing, done: false, step: null, stepNo: 0, caption: null, waiting: false, target: null, hint: null };
+  }
+  const index = done ? SCENARIO.length - 1 : waiting ? next : next - 1;
+  const step = SCENARIO[index]!;
+  // A waiting step that's behind us has been done: say what happened, not what to do.
+  const finished = Boolean(step.waitFor) && !waiting;
+  const caption = onPhone
+    ? (finished ? (step.phone?.then ?? step.phone?.say) : step.phone?.say) ?? (finished ? step.then : undefined) ?? step.say
+    : (finished ? step.then : undefined) ?? step.say;
+  return {
+    started: !done,
+    done,
+    step,
+    stepNo: index + 1,
+    caption,
+    waiting,
+    target: waiting ? (step.target ?? null) : null,
+    hint: waiting ? (step.hint ?? null) : null,
+  };
 }

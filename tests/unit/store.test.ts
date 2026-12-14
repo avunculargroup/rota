@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { offerStatus, shiftStatus } from "@/domain/lifecycle";
-import { boardColumns, feedFor, myShifts, notOffered } from "@/domain/selectors";
+import { bannerNow, boardColumns, feedFor, myShifts, notOffered } from "@/domain/selectors";
 import { createDemoStore, UNDO_MS, worldOf } from "@/store/useDemoStore";
 
 const SICK = "sh-thu-am-ntc";
@@ -37,7 +37,21 @@ describe("demo store", () => {
     ]);
     expect(status(SICK)).toBe("at_risk");
     // Priya also has two unseen offers from Wednesday.
-    expect(s().banner).toEqual({ text: "3 new shifts you can take", urgent: true });
+    expect(s().banner).toEqual({
+      text: "3 new shifts you can take", urgent: true, shiftIds: ["sh-thu-am-ntc", "sh-fri-pm-ntc", "sh-sun-am-cbg"],
+    });
+  });
+
+  it("counts the banner down as Priya takes the shifts it announced", () => {
+    const { s, world } = setup();
+    s().openShift(SICK);
+    const banner = () => bannerNow(world(), "w-priya", s().banner!.shiftIds);
+    expect(banner()).toEqual({ text: "3 new shifts you can take", urgent: true });
+    s().accept(SICK);
+    expect(banner()).toEqual({ text: "2 new shifts you can take", urgent: false });
+    s().decline("sh-fri-pm-ntc");
+    s().decline("sh-sun-am-cbg");
+    expect(banner()).toBeNull();
   });
 
   it("marks an offer seen once, for the viewer", () => {
