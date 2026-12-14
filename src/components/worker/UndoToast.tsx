@@ -40,7 +40,7 @@ export function UndoToast({ undo, events, onUndo }: Props) {
 
   const visible = Boolean(undo) || added;
   return (
-    <div className="pointer-events-none fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-10 lg:absolute lg:bottom-4">
+    <div className="pointer-events-none fixed inset-x-4 bottom-[calc(var(--story-h,0px)+max(1rem,env(safe-area-inset-bottom)))] z-10 lg:absolute lg:bottom-4">
       <div
         role="status"
         className={cn(

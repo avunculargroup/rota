@@ -95,6 +95,25 @@ describe("the sick-call scenario", () => {
     expect(feedFor(world(), "w-noor").flatMap((d) => d.items.map((i) => i.shift.id))).toEqual([BWK]);
   });
 
+  it("on a phone, the manager offers Brunswick to the marketplace by themselves", () => {
+    const { s, world, steps } = setup();
+    s().setScenarioOnPhone(true);
+    steps(6);
+    s().accept(SICK);
+    steps(2);
+    expect(s().scenario).toMatchObject({ next: 7, waiting: false });
+    s().step();
+    expect(s().scenario).toMatchObject({ next: 8, done: true });
+    expect(feedFor(world(), "w-noor").flatMap((d) => d.items.map((i) => i.shift.id))).toEqual([BWK]);
+  });
+
+  it("every step has a phone caption, and none mentions the board", () => {
+    for (const st of SCENARIO) {
+      const say = st.phone?.say ?? st.say;
+      expect(say).not.toMatch(/board/i);
+    }
+  });
+
   it("never moves the clock backwards", () => {
     const { s, steps } = setup();
     s().advanceClock(30);

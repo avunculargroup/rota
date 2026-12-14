@@ -1,24 +1,21 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { formatClock } from "@/domain/clock";
 import { SCENARIO } from "@/domain/scenario";
 import { feedFor } from "@/domain/selectors";
 import { demoStore, useDemoStore, worldOf } from "@/store/useDemoStore";
 import { Button } from "@/components/ui/Button";
-import { cn } from "@/components/ui/cn";
-import { ChevronDownIcon } from "@/components/ui/icons";
 
 const small = "min-h-tap px-4 text-meta";
 
-/** Presenter controls: the clock, the sick-call script, the race, reset and whose phone is shown. */
+/** Presenter controls from 1024 px up: the clock, the sick-call script, the race, reset and whose phone is shown. Phones get MobileDemo. */
 export function DemoBar() {
   const seed = useDemoStore((s) => s.seed);
   const events = useDemoStore((s) => s.events);
   const now = useDemoStore((s) => s.now);
   const viewerId = useDemoStore((s) => s.viewerWorkerId);
   const scenario = useDemoStore((s) => s.scenario);
-  const [open, setOpen] = useState(false); // below 1024 px the controls fold away
   const { advanceClock, play, pause, step, reset, setViewer, simulateOtherAccept } = demoStore.getState();
 
   // The race: someone else takes the first live offer on the viewer's phone.
@@ -37,26 +34,16 @@ export function DemoBar() {
         : null;
 
   return (
-    <section aria-label="Demo controls" className="rounded-lg border border-line bg-surface p-4">
+    <section aria-label="Demo controls" className="rounded-lg border border-line bg-surface p-4 max-lg:hidden">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <div className="flex w-full items-center gap-2 lg:w-auto">
+        <div className="flex items-center gap-2">
           <p className="whitespace-nowrap text-card-stat font-semibold" data-testid="demo-clock">
             {formatClock(now)}
           </p>
-          <span className="ml-auto whitespace-nowrap text-label uppercase text-muted lg:ml-3">Sample data</span>
-          <Button
-            variant="quiet"
-            className={cn(small, "lg:hidden")}
-            aria-expanded={open}
-            aria-controls="demo-controls"
-            onClick={() => setOpen((o) => !o)}
-          >
-            Controls
-            <ChevronDownIcon size={16} className={cn("transition-transform", open && "rotate-180")} />
-          </Button>
+          <span className="ml-3 whitespace-nowrap text-label uppercase text-muted">Sample data</span>
         </div>
 
-        <div id="demo-controls" className={cn("flex flex-wrap items-center gap-x-6 gap-y-3", !open && "max-lg:hidden")}>
+        <div id="demo-controls" className="flex flex-wrap items-center gap-x-6 gap-y-3">
           <div className="flex items-center gap-2">
             <Button className={small} onClick={() => advanceClock(15)}>+15 min</Button>
             <Button className={small} onClick={() => advanceClock(60)}>+1 h</Button>
