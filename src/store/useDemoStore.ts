@@ -2,9 +2,10 @@
 // simulated clock. Every status on screen comes from a selector over those three.
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
-import { addMinutes, hoursBetween } from "@/domain/clock";
+import { addMinutes, hoursBetween, toMs } from "@/domain/clock";
 import { AT_RISK_HOURS, offerStatus, shiftStatus, winningAccept } from "@/domain/lifecycle";
 import { eligibilityFor, eligibleWorkerIds } from "@/domain/rules";
+import { SCENARIO, SCENARIO_STEP_MS, scenarioTime } from "@/domain/scenario";
 import { feedFor, type World } from "@/domain/selectors";
 import type { DeclineReason, DemoEvent, ISODateTime, Seed } from "@/domain/types";
 import { seed as defaultSeed } from "@/seed/seed";
@@ -20,6 +21,7 @@ export type DemoState = {
   undo: { shiftId: string; workerId: string; expiresAtMs: number } | null; // real time
   banner: { text: string; urgent: boolean } | null;
   aiSummaryEnabled: boolean; // T11 is deferred: always false for now
+  scenario: { next: number; waiting: boolean; playing: boolean; done: boolean }; // the sick-call script
 };
 
 export type DemoActions = {
@@ -36,6 +38,9 @@ export type DemoActions = {
   advanceClock(minutes: number): void;
   setViewer(workerId: string): void;
   dismissBanner(): void;
+  step(): void; // runs the next scenario step, or checks a waiting one
+  play(): void; // a step every SCENARIO_STEP_MS, holding at waits
+  pause(): void;
   reset(): void;
 };
 
@@ -52,6 +57,7 @@ function initialState(seed: Seed): DemoState {
     undo: null,
     banner: null,
     aiSummaryEnabled: false,
+    scenario: { next: 0, waiting: false, playing: false, done: false },
   };
 }
 
@@ -60,6 +66,11 @@ export function createDemoStore(seed: Seed = defaultSeed) {
   const clearUndoTimer = () => {
     if (undoTimer) clearTimeout(undoTimer);
     undoTimer = null;
+  };
+  let playTimer: ReturnType<typeof setInterval> | null = null;
+  const clearPlayTimer = () => {
+    if (playTimer) clearInterval(playTimer);
+    playTimer = null;
   };
 
   return createStore<DemoStore>()((set, get) => {
@@ -201,8 +212,45 @@ export function createDemoStore(seed: Seed = defaultSeed) {
         set({ banner: null });
       },
 
+      step() {
+        const s = get();
+        const { next, done } = s.scenario;
+        const st = SCENARIO[next];
+        if (done || !st) return;
+        // The clock follows the script, but never goes backwards.
+        const at = scenarioTime(s.seed.startAt, st.time);
+        if (toMs(at) > toMs(s.now)) set({ now: at });
+        const world = worldOf(get());
+        if (st.waitFor && !st.waitFor(world)) {
+          set({ scenario: { ...get().scenario, waiting: true } });
+          return;
+        }
+        const added = st.waitFor ? [] : (st.events?.(world, get().now) ?? []);
+        if (added.length) append(...added);
+        for (const e of added) if (e.type === "OffersSent") bannerAfter(e.shiftId, e.workerIds);
+        const isDone = next + 1 >= SCENARIO.length;
+        if (isDone) clearPlayTimer();
+        set({ scenario: { next: next + 1, waiting: false, playing: isDone ? false : get().scenario.playing, done: isDone } });
+      },
+
+      play() {
+        const s = get();
+        if (s.scenario.done || s.scenario.playing) return;
+        set({ scenario: { ...s.scenario, playing: true } });
+        get().step();
+        if (!get().scenario.playing) return;
+        clearPlayTimer();
+        playTimer = setInterval(() => get().step(), SCENARIO_STEP_MS);
+      },
+
+      pause() {
+        clearPlayTimer();
+        set({ scenario: { ...get().scenario, playing: false } });
+      },
+
       reset() {
         clearUndoTimer();
+        clearPlayTimer();
         set(initialState(get().seed));
       },
     };
