@@ -1,44 +1,69 @@
-// The unlisted link has to work on a phone: the phone view is the page, nothing off the side.
+// The unlisted link has to work on a phone: the phone view is the page, one clear way in, nothing off the side.
 import { expect, test } from "@playwright/test";
 import { expectNoSeriousA11yIssues } from "./axe";
-import { board, demoBar, openSickCall, phoneOf } from "./helpers";
+import { board, demoBar, phoneOf } from "./helpers";
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-test("on a phone the demo fits the screen and the controls fold away", async ({ page }) => {
+test("on a phone there's one thing to press, and the sick call plays to the end", async ({ page }) => {
   await page.goto("/");
   const noSideScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   expect(await noSideScroll()).toBe(true);
-
-  const step = demoBar(page).getByRole("button", { name: "Step" });
-  await expect(step).toBeHidden();
-  const toggle = demoBar(page).getByRole("button", { name: "Controls" });
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await step.click();
-  await step.click();
-  await expect(page.getByTestId("demo-caption")).toContainText("Step 2 of 8");
-
+  await expect(demoBar(page)).toBeHidden();
   await expect(board(page)).toBeHidden();
   await expect(page.getByTestId("board-note")).toBeVisible();
+  await expect(page.getByText(/Priya, a care worker/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Play the 6 am sick call" }).tap();
+  const story = page.getByRole("region", { name: "Sick call story" });
+  await expect(story).toBeVisible();
+  await story.getByRole("button", { name: "Pause" }).tap();
+  const next = story.getByRole("button", { name: "Next" });
+  for (let i = 0; i < 6; i++) await next.tap();
+  await expect(story).toContainText("Step 6 of 8 · waiting for you");
+  await expect(story).not.toContainText(/board/i);
+
+  // The story bar stays on screen while the feed scrolls under it.
+  await page.mouse.wheel(0, 500);
+  await expect(story).toBeInViewport();
+
   const p = phoneOf(page, "Priya S.");
-  await expect(p).toBeVisible();
-  const box = (await p.boundingBox())!;
-  expect(box.x).toBeGreaterThanOrEqual(0);
-  expect(box.x + box.width).toBeLessThanOrEqual(390);
-  expect(await noSideScroll()).toBe(true);
   await p.getByRole("article", { name: "Thu 14 Jan, 7 am – 3 pm" }).getByRole("button", { name: "Accept" }).tap();
   await expect(p.getByText("Shift accepted")).toBeVisible();
+  const toast = (await p.getByRole("status").filter({ hasText: "Shift accepted" }).boundingBox())!;
+  const bar = (await story.boundingBox())!;
+  expect(toast.y + toast.height).toBeLessThanOrEqual(bar.y);
+
+  // No board on a phone: the manager widens Brunswick by themselves, so the story finishes.
+  await next.tap();
+  await next.tap();
+  await next.tap();
+  await expect(story).toContainText("Step 8 of 8");
+  await story.getByRole("button", { name: /Switch to Noor/ }).tap();
+  await expect(phoneOf(page, "Noor A.")).toBeVisible();
+  expect(await noSideScroll()).toBe(true);
+  await expectNoSeriousA11yIssues(page);
+});
+
+test("on a phone, More holds the other controls with plain labels", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "More" }).tap();
+  const sheet = page.getByRole("dialog", { name: "Demo options" });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("button", { name: "15 min" }).tap();
+  await expect(sheet).toContainText("6:15 am");
+  await sheet.getByLabel("Viewing as").selectOption({ label: "Sam T." });
+  await sheet.getByRole("button", { name: "Done" }).tap();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByText(/looking at Sam T..s phone/)).toBeVisible();
   await expectNoSeriousA11yIssues(page);
 });
 
 test("on a phone the feed scrolls with the page, and a sheet opens on screen and lets go", async ({ page }) => {
   await page.goto("/");
-  const toggle = demoBar(page).getByRole("button", { name: "Controls" });
-  await toggle.click();
-  await openSickCall(page);
-  await toggle.click();
+  await page.getByRole("button", { name: "Play the 6 am sick call" }).tap();
+  await page.getByRole("region", { name: "Sick call story" }).getByRole("button", { name: "Pause" }).tap();
+  await page.getByRole("region", { name: "Sick call story" }).getByRole("button", { name: "Next" }).tap();
   const p = phoneOf(page, "Priya S.");
 
   // No inner scroll box: the page itself is taller than the screen and scrolls.

@@ -17,6 +17,11 @@ export type ScenarioStep = {
   say: string; // the caption shown to the presenter
   events?: (world: World, at: ISODateTime) => DemoEvent[];
   waitFor?: (world: World) => boolean; // the step holds until this is true
+  /**
+   * How the step plays on a phone, where there's no board: its own caption, and a board
+   * action the manager takes by themselves so the story doesn't stall.
+   */
+  phone?: { say?: string; managerWidens?: string };
 };
 
 const live = (world: World, workerId: string) => {
@@ -29,11 +34,13 @@ export const SCENARIO: ScenarioStep[] = [
   {
     time: "06:02",
     say: "Mei calls in sick. The manager opens Thursday 7 am – 3 pm at Northcote.",
+    phone: { say: "Mei calls in sick, so her manager opens her Thursday shift: 7 am – 3 pm at Northcote." },
     events: (_w, at) => [{ type: "ShiftOpened", at, shiftId: SICK_CALL_SHIFT }],
   },
   {
     time: "06:03",
     say: "The rules run. Only the four team members who can take it get the offer: Priya, Sam, Hamish and Zoe.",
+    phone: { say: "Rota checks who can take it. Only four people can, Priya among them, so the offer lands on their phones." },
     events: (w, at) => {
       const team = new Set(w.seed.workers.filter((x) => x.pool === "team").map((x) => x.id));
       const workerIds = eligibleWorkerIds(w.seed, w.events, SICK_CALL_SHIFT).filter((id) => team.has(id));
@@ -43,6 +50,7 @@ export const SCENARIO: ScenarioStep[] = [
   {
     time: "06:05",
     say: "Priya, Sam and Hamish see the offer. The board shows 4 offered · 3 seen.",
+    phone: { say: "Priya, Sam and Hamish have seen the offer. Their manager can see that too." },
     events: (w, at) =>
       ["w-priya", "w-sam", "w-hamish"]
         .filter((id) => offerStatus(w.events, SICK_CALL_SHIFT, id) === "sent")
@@ -57,6 +65,7 @@ export const SCENARIO: ScenarioStep[] = [
   {
     time: "06:11",
     say: "Zoe declines: already busy, and marks Thursday unavailable. The why-not list now shows her reason.",
+    phone: { say: "Zoe declines: she's already busy, and marks Thursday as unavailable." },
     events: (w, at) => {
       if (!live(w, "w-zoe")) return [];
       const s = shift(w, SICK_CALL_SHIFT);
@@ -69,16 +78,22 @@ export const SCENARIO: ScenarioStep[] = [
   {
     time: "06:14",
     say: "Your turn: tap Accept on Priya's phone.",
+    phone: { say: "Your turn: as Priya, tap Accept on Thursday 7 am – 3 pm." },
     waitFor: (w) => shiftStatus(w.events, shift(w, SICK_CALL_SHIFT), w.now) !== "at_risk",
   },
   {
     time: "06:20",
     say: "Brunswick tonight is at risk: 3 said too far. Click Offer to marketplace on the board.",
+    phone: {
+      say: "Brunswick tonight is at risk: 3 people said it's too far. The manager offers it to the marketplace.",
+      managerWidens: AT_RISK_SHIFT,
+    },
     waitFor: (w) => w.events.some((e) => e.type === "ShiftWidened" && e.shiftId === AT_RISK_SHIFT),
   },
   {
     time: "06:20",
     say: "Noor, a marketplace kitchen hand, now has the offer. Pick Noor A. as the viewer to see it on her phone.",
+    phone: { say: "Noor, a marketplace kitchen hand, now has the offer. Switch to her phone to see it." },
   },
 ];
 

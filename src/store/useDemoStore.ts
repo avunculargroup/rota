@@ -22,6 +22,7 @@ export type DemoState = {
   banner: { text: string; urgent: boolean } | null;
   aiSummaryEnabled: boolean; // T11 is deferred: always false for now
   scenario: { next: number; waiting: boolean; playing: boolean; done: boolean }; // the sick-call script
+  scenarioOnPhone: boolean; // no board on screen: the manager's board steps run by themselves
 };
 
 export type DemoActions = {
@@ -42,6 +43,7 @@ export type DemoActions = {
   play(): void; // a step every SCENARIO_STEP_MS, holding at waits
   pause(): void;
   reset(): void;
+  setScenarioOnPhone(onPhone: boolean): void;
 };
 
 export type DemoStore = DemoState & DemoActions;
@@ -58,6 +60,7 @@ function initialState(seed: Seed): DemoState {
     banner: null,
     aiSummaryEnabled: false,
     scenario: { next: 0, waiting: false, playing: false, done: false },
+    scenarioOnPhone: false,
   };
 }
 
@@ -220,6 +223,7 @@ export function createDemoStore(seed: Seed = defaultSeed) {
         // The clock follows the script, but never goes backwards.
         const at = scenarioTime(s.seed.startAt, st.time);
         if (toMs(at) > toMs(s.now)) set({ now: at });
+        if (s.scenarioOnPhone && st.phone?.managerWidens) get().widen(st.phone.managerWidens);
         const world = worldOf(get());
         if (st.waitFor && !st.waitFor(world)) {
           set({ scenario: { ...get().scenario, waiting: true } });
@@ -251,7 +255,11 @@ export function createDemoStore(seed: Seed = defaultSeed) {
       reset() {
         clearUndoTimer();
         clearPlayTimer();
-        set(initialState(get().seed));
+        set({ ...initialState(get().seed), scenarioOnPhone: get().scenarioOnPhone });
+      },
+
+      setScenarioOnPhone(onPhone) {
+        set({ scenarioOnPhone: onPhone });
       },
     };
   });

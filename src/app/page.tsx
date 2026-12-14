@@ -1,4 +1,5 @@
 import { DemoBar } from "@/components/demo/DemoBar";
+import { MobileDemo } from "@/components/demo/MobileDemo";
 import { Panes } from "@/components/demo/Panes";
 import { StoreHandle } from "@/components/demo/StoreHandle";
 import { Board } from "@/components/manager/Board";
@@ -12,6 +13,7 @@ export default function Home() {
         <RotaLogo height={32} accent="var(--accent)" ink="var(--ink)" />
       </h1>
       <DemoBar />
+      <MobileDemo />
       <Panes board={<Board />} phone={<Phone />} />
       <StoreHandle />
     </main>

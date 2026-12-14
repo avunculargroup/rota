@@ -139,7 +139,7 @@ export function Phone() {
             id="phone-panel"
             role="tabpanel"
             aria-labelledby={`tab-${tab}`}
-            className="px-4 pt-4 pb-24 lg:flex-1 lg:overflow-y-auto"
+            className="px-4 pt-4 pb-[calc(6rem+var(--story-h,0px))] lg:flex-1 lg:overflow-y-auto lg:pb-24"
           >
             {tab === "open" ? (
               <Feed
