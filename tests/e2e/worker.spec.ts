@@ -6,7 +6,7 @@ const phone = (page: Page) => page.getByRole("region", { name: "Priya S.'s phone
 
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?phone=1");
 });
 
 test("Priya sees her offers, soonest first, each with one reason", async ({ page }) => {

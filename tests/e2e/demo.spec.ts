@@ -12,7 +12,7 @@ async function stepTimes(page: Page, n: number) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?phone=1");
 });
 
 test("the sick-call scenario runs end to end and waits for the presenter", async ({ page }) => {
@@ -50,7 +50,7 @@ test("the sick-call scenario runs end to end and waits for the presenter", async
 
 test("Play runs the script and holds at the first wait", async ({ page }) => {
   await page.clock.install();
-  await page.goto("/");
+  await page.goto("/?phone=1");
   await bar(page).getByRole("button", { name: "Play sick call" }).click();
   await expect(bar(page).getByRole("button", { name: "Pause" })).toBeVisible();
   await page.clock.runFor(2_500 * 10);
@@ -86,5 +86,24 @@ test.describe("below 1024 px", () => {
     await expect(board(page)).toBeHidden();
     await expect(page.getByTestId("board-note")).toContainText("desktop");
     await expect(page.getByRole("region", { name: "Priya S.'s phone" })).toBeVisible();
+  });
+});
+
+test.describe("the phone on desktop", () => {
+  test("starts hidden, opens on request, and the story brings it in for Priya's turn", async ({ page }) => {
+    await page.goto("/");
+    const phone = page.getByRole("region", { name: "Priya S.'s phone" });
+    await expect(board(page)).toBeVisible();
+    await expect(phone).toBeHidden();
+    const toggle = boardControls(page).getByRole("button", { name: "See the worker’s phone" });
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await toggle.click();
+    await expect(phone).toBeVisible();
+    await boardControls(page).getByRole("button", { name: "Hide the phone" }).click();
+    await expect(phone).toBeHidden();
+
+    await stepTimes(page, 6);
+    await expect(caption(page)).toContainText("Step 6 of 8 · waiting for you");
+    await expect(phone).toBeVisible();
   });
 });

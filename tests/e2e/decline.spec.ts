@@ -4,7 +4,7 @@ import { expectNoSeriousA11yIssues } from "./axe";
 import { column, openSickCall, phoneOf, viewAs } from "./helpers";
 
 test("Zoe's decline leaves her feed and shows on the board as already busy", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?phone=1");
   await openSickCall(page);
   await viewAs(page, "Zoe F.");
   const p = phoneOf(page, "Zoe F.");

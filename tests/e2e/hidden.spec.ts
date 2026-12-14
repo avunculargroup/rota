@@ -4,7 +4,7 @@ import { expectNoSeriousA11yIssues } from "./axe";
 import { column, openSickCall, phoneOf, viewAs } from "./helpers";
 
 test("the Thursday shift is hidden from Jordan, explained to him and to the manager", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?phone=1");
   await openSickCall(page);
   await viewAs(page, "Jordan K.");
   const p = phoneOf(page, "Jordan K.");

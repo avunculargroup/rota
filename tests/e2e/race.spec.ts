@@ -4,7 +4,7 @@ import { expectNoSeriousA11yIssues } from "./axe";
 import { column, openSickCall, phoneControls, phoneOf } from "./helpers";
 
 test("Priya's card reads Just filled and Accept is disabled", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?phone=1");
   await openSickCall(page);
   const card = phoneOf(page, "Priya S.").getByRole("article", { name: "Thu 14 Jan, 7 am – 3 pm" });
   await expect(card.getByRole("button", { name: "Accept" })).toBeEnabled();

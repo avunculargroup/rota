@@ -4,7 +4,7 @@ import { expectNoSeriousA11yIssues } from "./axe";
 import { column, phoneOf, viewAs } from "./helpers";
 
 test("Offer to marketplace moves it from At risk to Offered, and Noor gets it", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?phone=1");
   const risk = column(page, /At risk/).getByRole("article", { name: "Tonight, 3 pm – 11 pm, Brunswick" });
   await expect(risk).toContainText("starts in 9 h");
   await expectNoSeriousA11yIssues(page);

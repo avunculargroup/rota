@@ -5,7 +5,7 @@ import { column, openSickCall, phoneOf } from "./helpers";
 
 test("Priya accepts: undo for 10 s, then it's in My shifts and Filled on the board", async ({ page }) => {
   await page.clock.install();
-  await page.goto("/");
+  await page.goto("/?phone=1");
   await openSickCall(page);
   const p = phoneOf(page, "Priya S.");
   await p.getByRole("article", { name: "Thu 14 Jan, 7 am – 3 pm" }).getByRole("button", { name: "Accept" }).click();

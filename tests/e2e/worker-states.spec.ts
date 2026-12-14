@@ -7,7 +7,7 @@ const act = (page: Page, fn: (store: DemoStoreApi) => void) =>
 const phone = (page: Page) => page.getByRole("region", { name: /'s phone$/ });
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?phone=1");
   await page.waitForFunction(() => Boolean(window.__rota));
 });
 

@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { column, phoneOf } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?phone=1");
 });
 
 test("the board's filter, why-not and widen work from the keyboard", async ({ page }) => {

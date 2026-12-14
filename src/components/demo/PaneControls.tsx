@@ -9,8 +9,10 @@ import { WorkerOptions } from "./WorkerOptions";
 const strip = "flex min-h-tap flex-wrap items-center gap-x-2 gap-y-2";
 const small = "min-h-tap px-4 text-meta";
 
-/** Above the board (desktop): move the clock, so shifts close to starting turn At risk. */
-export function BoardControls() {
+type BoardControlsProps = { phoneOpen: boolean; onTogglePhone: () => void };
+
+/** Above the board (desktop): move the clock, so shifts close to starting turn At risk; show or hide the phone. */
+export function BoardControls({ phoneOpen, onTogglePhone }: BoardControlsProps) {
   const { advanceClock } = demoStore.getState();
   return (
     <section aria-label="Board controls" className={strip}>
@@ -18,6 +20,15 @@ export function BoardControls() {
       <Button className={small} onClick={() => advanceClock(15)}>15 min</Button>
       <Button className={small} onClick={() => advanceClock(60)}>1 hour</Button>
       <span className="text-meta text-muted">Shifts within {AT_RISK_HOURS} hours of starting turn At risk.</span>
+      <Button
+        variant={phoneOpen ? "secondary" : "primary"}
+        className={`${small} ml-auto`}
+        aria-expanded={phoneOpen}
+        aria-controls="pane-phone"
+        onClick={onTogglePhone}
+      >
+        {phoneOpen ? "Hide the phone" : "See the worker\u2019s phone"}
+      </Button>
     </section>
   );
 }
