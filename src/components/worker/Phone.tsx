@@ -22,7 +22,10 @@ const TABS: { id: Tab; label: string }[] = [
 /** How long Accept shows its pending state, like a request on a slow connection. */
 export const PENDING_MS = 700;
 
-/** The worker's phone: a 390 × 844 frame showing whoever the viewer is. */
+/**
+ * The worker's phone, showing whoever the viewer is. From 1024 px up it's a 390 × 844 frame
+ * with its own scroll; below that it is the page, so the browser scrolls it natively.
+ */
 export function Phone() {
   const seed = useDemoStore((s) => s.seed);
   const events = useDemoStore((s) => s.events);
@@ -93,11 +96,11 @@ export function Phone() {
   return (
     <section
       aria-label={`${name}'s phone`}
-      className="relative h-[min(844px,calc(100dvh-2rem))] w-full max-w-[390px] shrink-0 overflow-hidden rounded-lg border border-line bg-bg"
+      className="relative w-full bg-bg max-lg:min-h-dvh lg:h-[min(844px,calc(100dvh-2rem))] lg:max-w-[390px] lg:shrink-0 lg:overflow-hidden lg:rounded-lg lg:border lg:border-line"
     >
       <PhoneScreenContext.Provider value={screen}>
-        <div ref={setScreen} className="absolute inset-0 flex flex-col">
-          <header className="flex flex-col gap-3 border-b border-line bg-surface px-4 pt-6 pb-3">
+        <div ref={setScreen} className="flex flex-col lg:absolute lg:inset-0">
+          <header className="flex flex-col gap-3 border-t border-b border-line bg-surface px-4 pt-4 pb-3 max-lg:sticky max-lg:top-0 max-lg:z-10 lg:border-t-0 lg:pt-6">
             <div className="flex items-baseline justify-between">
               <h2 className="text-page-title">{tab === "open" ? "Open shifts" : "My shifts"}</h2>
               <span className="text-meta text-muted">{name}</span>
@@ -136,7 +139,7 @@ export function Phone() {
             id="phone-panel"
             role="tabpanel"
             aria-labelledby={`tab-${tab}`}
-            className="flex-1 overflow-y-auto px-4 pt-4 pb-24"
+            className="px-4 pt-4 pb-24 lg:flex-1 lg:overflow-y-auto"
           >
             {tab === "open" ? (
               <Feed

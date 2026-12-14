@@ -80,12 +80,10 @@ test("Someone else accepts takes Priya's first live offer", async ({ page }) => 
 test.describe("below 1024 px", () => {
   test.use({ viewport: { width: 800, height: 1000 } });
 
-  test("a switcher shows one pane at a time", async ({ page }) => {
-    const tabs = page.getByRole("tablist", { name: "Pane" });
-    await expect(board(page)).toBeVisible();
-    await expect(page.getByRole("region", { name: "Priya S.'s phone" })).toBeHidden();
-    await tabs.getByRole("tab", { name: "Phone" }).click();
-    await expect(page.getByRole("region", { name: "Priya S.'s phone" })).toBeVisible();
+  test("the phone is the page and the board is swapped for a note", async ({ page }) => {
+    await expect(page.getByRole("tablist", { name: "Pane" })).toHaveCount(0);
     await expect(board(page)).toBeHidden();
+    await expect(page.getByTestId("board-note")).toContainText("desktop");
+    await expect(page.getByRole("region", { name: "Priya S.'s phone" })).toBeVisible();
   });
 });
