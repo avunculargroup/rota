@@ -5,7 +5,7 @@ const column = (page: Page, name: RegExp) => board(page).getByRole("region", { n
 const phone = (page: Page) => page.getByRole("region", { name: "Priya S.'s phone" });
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?phone=1");
 });
 
 test("the board starts with every opened shift in its column", async ({ page }) => {

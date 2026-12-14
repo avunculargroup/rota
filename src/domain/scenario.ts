@@ -22,6 +22,8 @@ export type ScenarioStep = {
    * action the manager takes by themselves so the story doesn't stall.
    */
   phone?: { say?: string; managerWidens?: string };
+  /** On desktop, where the phone starts hidden, this step brings it into view. */
+  showsPhone?: boolean;
 };
 
 const live = (world: World, workerId: string) => {
@@ -79,6 +81,7 @@ export const SCENARIO: ScenarioStep[] = [
     time: "06:14",
     say: "Your turn: tap Accept on Priya's phone.",
     phone: { say: "Your turn: as Priya, tap Accept on Thursday 7 am – 3 pm." },
+    showsPhone: true,
     waitFor: (w) => shiftStatus(w.events, shift(w, SICK_CALL_SHIFT), w.now) !== "at_risk",
   },
   {
@@ -94,6 +97,7 @@ export const SCENARIO: ScenarioStep[] = [
     time: "06:20",
     say: "Noor, a marketplace kitchen hand, now has the offer. Pick Noor A. as the viewer to see it on her phone.",
     phone: { say: "Noor, a marketplace kitchen hand, now has the offer. Switch to her phone to see it." },
+    showsPhone: true,
   },
 ];
 
