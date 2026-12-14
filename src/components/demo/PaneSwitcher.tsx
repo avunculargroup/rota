@@ -34,7 +34,7 @@ export function PaneSwitcher({ board, phone }: { board: ReactNode; phone: ReactN
         <div id="pane-board" role="tabpanel" aria-labelledby="pane-tab-board" className={cn("min-w-0 flex-1", pane !== "board" && "max-lg:hidden")}>
           {board}
         </div>
-        <div id="pane-phone" role="tabpanel" aria-labelledby="pane-tab-phone" className={cn("max-lg:mx-auto", pane !== "phone" && "max-lg:hidden")}>
+        <div id="pane-phone" role="tabpanel" aria-labelledby="pane-tab-phone" className={cn("w-full max-w-[390px] shrink-0 max-lg:mx-auto lg:w-[390px]", pane !== "phone" && "max-lg:hidden")}>
           {phone}
         </div>
       </div>

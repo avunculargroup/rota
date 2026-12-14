@@ -93,7 +93,7 @@ export function Phone() {
   return (
     <section
       aria-label={`${name}'s phone`}
-      className="relative h-[844px] w-[390px] shrink-0 overflow-hidden rounded-lg border border-line bg-bg"
+      className="relative h-[min(844px,calc(100dvh-2rem))] w-full max-w-[390px] shrink-0 overflow-hidden rounded-lg border border-line bg-bg"
     >
       <PhoneScreenContext.Provider value={screen}>
         <div ref={setScreen} className="absolute inset-0 flex flex-col">
