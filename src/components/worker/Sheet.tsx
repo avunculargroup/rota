@@ -3,7 +3,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { createContext, useContext, useRef } from "react";
 import { cn } from "../ui/cn";
 
-/** The phone's screen element, so sheets open inside the phone rather than over the whole page. */
+/** The phone's screen element. From 1024 px up sheets open inside the phone frame; below that they cover the viewport. */
 export const PhoneScreenContext = createContext<HTMLElement | null>(null);
 
 type SheetProps = {
@@ -27,7 +27,7 @@ export function Sheet({ open, onOpenChange, children, className, ...rest }: Shee
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal container={container}>
-        <Dialog.Overlay className="absolute inset-0 z-20 bg-ink/50 motion-safe:animate-[fade-in_150ms_ease-out]" />
+        <Dialog.Overlay className="fixed inset-0 z-20 bg-ink/50 lg:absolute motion-safe:animate-[fade-in_150ms_ease-out]" />
         <Dialog.Content
           {...rest}
           onCloseAutoFocus={(e) => {
@@ -35,7 +35,8 @@ export function Sheet({ open, onOpenChange, children, className, ...rest }: Shee
             if (opener.current?.isConnected) opener.current.focus();
           }}
           className={cn(
-            "absolute inset-x-0 bottom-0 z-30 flex max-h-[92%] flex-col overflow-y-auto rounded-t-lg bg-surface px-5 pt-3 pb-6 shadow-sheet",
+            "fixed inset-x-0 bottom-0 z-30 flex max-h-[92dvh] flex-col overflow-y-auto overscroll-contain rounded-t-lg bg-surface px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-sheet",
+            "lg:absolute lg:max-h-[92%]",
             "focus:outline-none motion-safe:animate-[sheet-up_200ms_ease-out]",
             className,
           )}
