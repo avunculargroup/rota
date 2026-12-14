@@ -45,13 +45,14 @@ test("on a phone there's one thing to press, and the sick call plays to the end"
   await expectNoSeriousA11yIssues(page);
 });
 
-test("on a phone, More holds the other controls with plain labels", async ({ page }) => {
+test("on a phone, More holds only the phone's controls, with plain labels", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "More" }).tap();
   const sheet = page.getByRole("dialog", { name: "Demo options" });
   await expect(sheet).toBeVisible();
-  await sheet.getByRole("button", { name: "15 min" }).tap();
-  await expect(sheet).toContainText("6:15 am");
+  // Only what changes the phone: the clock controls live with the board on desktop.
+  await expect(sheet.getByText("Skip ahead")).toHaveCount(0);
+  await expect(sheet.getByRole("button", { name: "Someone else takes a shift first" })).toBeVisible();
   await sheet.getByLabel("Viewing as").selectOption({ label: "Sam T." });
   await sheet.getByRole("button", { name: "Done" }).tap();
   await expect(sheet).toBeHidden();
