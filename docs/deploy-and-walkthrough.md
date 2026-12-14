@@ -1,6 +1,6 @@
 # Deploy and walkthrough
 
-How to put the demo on an unlisted link, check it, and record the walkthrough. This is T10's hand-off: the parts that need a person.
+How to deploy the demo, check it, and record the walkthrough. This is T10's hand-off: the parts that need a person.
 
 ## Deploy to Vercel
 
@@ -8,7 +8,7 @@ There's no backend and no environment variables, so the default Next.js settings
 
 1. In Vercel, choose **Add New → Project** and import `avunculargroup/rota`.
 2. Leave the framework as Next.js and the build command as `npm run build`. Add no environment variables. The AI summary (T11) is deferred, so `NEXT_PUBLIC_AI_SUMMARY` stays unset.
-3. Deploy. Use the preview or project URL as the unlisted link. The page already sets `robots: noindex`, so search engines won't list it. Don't post the link anywhere public.
+3. Deploy. The demo is live at https://rota.chrispollard.com.au and is linked publicly from the Rota case study on chrispollard.com.au/rota. The page still sets `robots: noindex`, so search engines won't list it.
 4. Optional: turn on **Deployment Protection** if only the team should open it.
 
 ## Check it on a phone
