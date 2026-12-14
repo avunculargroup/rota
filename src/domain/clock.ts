@@ -148,3 +148,10 @@ export function formatDuration(minutes: number): string {
   if (hours < 48) return `${hours} h`;
   return `${Math.round(hours / 24)} days`;
 }
+
+/** An unavailability window: "Thu 14 Jan, all day" or "Thu 14 Jan, 7 am – 3 pm". */
+export function formatWindow(start: ISODateTime, end: ISODateTime): string {
+  const p = localParts(start);
+  const wholeDay = p.hour === 0 && p.minute === 0 && toMs(end) === melbourneMidnight(localDate(toMs(start) + 36 * 3_600_000));
+  return `${formatDay(start)}, ${wholeDay ? "all day" : formatTimeRange(start, end)}`;
+}

@@ -38,6 +38,7 @@ test("after 10 seconds the toast says the shift is in My shifts", async ({ page 
   await page.reload();
   const p = phone(page);
   await p.getByRole("article").filter({ hasText: "3 pm – 11 pm" }).getByRole("button", { name: "Accept" }).click();
+  await page.clock.runFor(1_000); // the pending step
   await expect(p.getByText("Shift accepted")).toBeVisible();
   await page.clock.runFor(10_500);
   await expect(p.getByText("Added to My shifts")).toBeVisible();
