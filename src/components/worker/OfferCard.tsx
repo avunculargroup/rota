@@ -10,6 +10,7 @@ import { pay, sentence, timeRange, travel } from "./format";
 type Props = {
   item: FeedItem;
   pending: boolean;
+  storyTarget?: boolean; // the sick-call story is waiting for this Accept
   similar: FeedItem[];
   onOpen: (shiftId: string) => void;
   onAccept: () => void;
@@ -20,7 +21,7 @@ type Props = {
  * One offer, ordered by what decides it: when, pay, where, then why. The whole
  * card opens details. States: default, pending, just filled, withdrawn.
  */
-export function OfferCard({ item, pending, similar, onOpen, onAccept, onDecline }: Props) {
+export function OfferCard({ item, pending, storyTarget, similar, onOpen, onAccept, onDecline }: Props) {
   const { shift, site, role, source, reason, offerStatus } = item;
   const gone = offerStatus === "lost" || offerStatus === "withdrawn";
   const label = `${formatDay(shift.start)}, ${timeRange(shift)}`;
@@ -106,7 +107,11 @@ export function OfferCard({ item, pending, similar, onOpen, onAccept, onDecline 
           variant="primary"
           onClick={onAccept}
           disabled={pending}
-          className={pending ? "disabled:border-accent disabled:bg-accent disabled:text-accent-ink disabled:opacity-80" : undefined}
+          data-story-target={storyTarget && !pending ? "" : undefined}
+          className={cn(
+            pending && "disabled:border-accent disabled:bg-accent disabled:text-accent-ink disabled:opacity-80",
+            storyTarget && !pending && "story-target",
+          )}
         >
           {pending ? (
             <>

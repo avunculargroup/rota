@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { alsoOn, feedFor, myShifts, notShownFor, similarShifts, suggestedBreak, unavailabilityFor } from "@/domain/selectors";
+import { alsoOn, bannerNow, feedFor, myShifts, notShownFor, similarShifts, suggestedBreak, unavailabilityFor } from "@/domain/selectors";
 import { useDemoStore, worldOf } from "@/store/useDemoStore";
+import { useStoryTarget } from "../demo/useStory";
 import { cn } from "../ui/cn";
 import { AvailabilitySheet } from "./AvailabilitySheet";
 import { Banner } from "./Banner";
@@ -60,6 +61,9 @@ export function Phone() {
   const detail = items.find((i) => i.shift.id === detailId && (i.offerStatus === "sent" || i.offerStatus === "seen")) ?? null;
   const declining = items.find((i) => i.shift.id === declineId) ?? null;
   const cancelling = mine.find((m) => m.shift.id === cancelId) ?? null;
+  // The banner counts down as the offers it announced are taken or turned down.
+  const liveBanner = useMemo(() => (banner ? bannerNow(world, viewerId, banner.shiftIds) : null), [banner, world, viewerId]);
+  const storyTargetId = useStoryTarget("accept");
 
   // A new viewer starts on a clean phone.
   useEffect(() => {
@@ -100,7 +104,7 @@ export function Phone() {
     >
       <PhoneScreenContext.Provider value={screen}>
         <div ref={setScreen} className="flex flex-col lg:absolute lg:inset-0">
-          <header className="flex flex-col gap-3 border-t border-b border-line bg-surface px-4 pt-4 pb-3 max-lg:sticky max-lg:top-0 max-lg:z-10 lg:border-t-0 lg:pt-6">
+          <header data-phone-header className="flex flex-col gap-3 border-t border-b border-line bg-surface px-4 pt-4 pb-3 max-lg:sticky max-lg:top-0 max-lg:z-10 lg:border-t-0 lg:pt-6">
             <div className="flex items-baseline justify-between">
               <h2 className="text-page-title">{tab === "open" ? "Open shifts" : "My shifts"}</h2>
               <span className="text-meta text-muted">{name}</span>
@@ -133,7 +137,7 @@ export function Phone() {
             </div>
           </header>
 
-          {tab === "open" && <Banner banner={banner} onDismiss={dismissBanner} />}
+          {tab === "open" && <Banner banner={liveBanner} onDismiss={dismissBanner} />}
 
           <div
             id="phone-panel"
@@ -146,6 +150,7 @@ export function Phone() {
                 days={days}
                 now={now}
                 pendingId={pendingId}
+                storyTargetId={storyTargetId}
                 similarFor={(id) => similarShifts(world, viewerId, id)}
                 notShown={notShown}
                 onOpen={open}
@@ -165,6 +170,7 @@ export function Phone() {
             now={now}
             breakLine={detail ? suggestedBreak(detail.shift) : null}
             alsoOn={detail ? alsoOn(world, detail.shift.id, viewerId) : []}
+            storyTarget={detail?.shift.id === storyTargetId}
             onClose={() => setDetailId(null)}
             onAccept={() => detail && startAccept(detail.shift.id)}
             onDecline={() => detail && startDecline(detail.shift.id)}

@@ -10,6 +10,7 @@ type Props = {
   days: FeedDay[];
   now: ISODateTime;
   pendingId: string | null;
+  storyTargetId: string | null;
   similarFor: (shiftId: string) => FeedItem[];
   notShown: NotShownItem[];
   onOpen: (shiftId: string) => void;
@@ -19,7 +20,7 @@ type Props = {
 };
 
 /** Offers grouped by day, soonest first; an empty state; then what's hidden and why. */
-export function Feed({ days, now, pendingId, similarFor, notShown, onOpen, onAccept, onDecline, onAvailability }: Props) {
+export function Feed({ days, now, pendingId, storyTargetId, similarFor, notShown, onOpen, onAccept, onDecline, onAvailability }: Props) {
   return (
     <div className="flex flex-col">
       {days.length === 0 ? (
@@ -47,6 +48,7 @@ export function Feed({ days, now, pendingId, similarFor, notShown, onOpen, onAcc
                   <OfferCard
                     item={item}
                     pending={pendingId === item.shift.id}
+                    storyTarget={storyTargetId === item.shift.id}
                     similar={item.offerStatus === "lost" ? similarFor(item.shift.id) : []}
                     onOpen={onOpen}
                     onAccept={() => onAccept(item.shift.id)}

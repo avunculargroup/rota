@@ -7,13 +7,15 @@ export const demoBar = (page: Page) => page.getByRole("region", { name: "Demo co
 export const boardControls = (page: Page) => page.getByRole("region", { name: "Board controls" });
 export const phoneControls = (page: Page) => page.getByRole("region", { name: "Phone controls" });
 
-/** The sick call opens and goes to the team: scenario steps 1 and 2 (6:02 and 6:03). */
+/**
+ * The sick call opens and goes to the team, as the manager would do it by hand: what story
+ * steps 1 and 2 do, without starting the story (which turns Skip ahead and the race off).
+ */
 export async function openSickCall(page: Page) {
-  const step = demoBar(page).getByRole("button", { name: "Step" });
-  await step.click();
-  await step.click();
+  await page.waitForFunction(() => Boolean(window.__rota));
+  await page.evaluate(() => window.__rota!.getState().openShift("sh-thu-am-ntc"));
 }
 
 export async function viewAs(page: Page, label: string) {
-  await phoneControls(page).getByLabel("View as").selectOption({ label });
+  await phoneControls(page).getByLabel("Viewing as").selectOption({ label });
 }

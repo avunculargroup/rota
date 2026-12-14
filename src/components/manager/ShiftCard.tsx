@@ -19,11 +19,12 @@ type Props = {
   now: ISODateTime;
   notOffered: NotOffered[];
   highlighted: boolean;
+  storyTarget?: boolean; // the sick-call story is waiting for this Offer to marketplace
   onWiden: () => void;
 };
 
 /** One shift on the board: what's happened, and at most one next step. */
-export function ShiftCard({ card, now, notOffered, highlighted, onWiden }: Props) {
+export function ShiftCard({ card, now, notOffered, highlighted, storyTarget, onWiden }: Props) {
   const { shift, site, role, status } = card;
   const [showWhy, setShowWhy] = useState(false);
   const whyId = useId();
@@ -42,15 +43,16 @@ export function ShiftCard({ card, now, notOffered, highlighted, onWiden }: Props
 
   return (
     <article
+      data-shift-id={shift.id}
       aria-label={`${relativeDay(shift.start, now)}, ${formatTimeRange(shift.start, shift.end)}, ${site.name}`}
       className={cn(
-        "flex flex-col gap-1.5 rounded-md bg-surface px-4 py-3.5",
+        "flex flex-col gap-1.5 rounded-md bg-surface px-4 py-3.5 @max-[15rem]:px-3",
         status === "at_risk" ? "border-2 border-status-risk" : justFilled ? "border-2 border-status-filled" : "border border-line",
         highlighted && "motion-safe:animate-[card-flash_1.6s_ease-out]",
       )}
     >
       {justFilled && <StatusBadge status="filled">Just now</StatusBadge>}
-      <span className="text-card-time">
+      <span className="text-card-time @max-[15rem]:text-[16px] @max-[15rem]:leading-[22px]">
         {relativeDay(shift.start, now)}, {formatTimeRange(shift.start, shift.end)}
       </span>
       <span className="text-meta text-muted">{meta}</span>
@@ -103,7 +105,13 @@ export function ShiftCard({ card, now, notOffered, highlighted, onWiden }: Props
       )}
 
       {status === "at_risk" && !card.widened && (
-        <Button variant="primary" block className="mt-2 px-3 text-[15px] whitespace-nowrap" onClick={onWiden}>
+        <Button
+          variant="primary"
+          block
+          data-story-target={storyTarget ? "" : undefined}
+          className={cn("mt-2 px-3 text-[15px] leading-5 @max-[15rem]:text-meta", storyTarget && "story-target")}
+          onClick={onWiden}
+        >
           Offer to marketplace
         </Button>
       )}

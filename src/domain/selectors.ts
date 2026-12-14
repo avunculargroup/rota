@@ -1,7 +1,7 @@
 // Read-only views over the seed, the event log and the clock. The board and the
 // phone both read from here, so they can never disagree.
 import { formatTime, hoursBetween, localDate, overlaps, toMelbourneISO, toMs } from "./clock";
-import { acceptedBy, isOpened, offerStatus, shiftStatus, winningAccept } from "./lifecycle";
+import { AT_RISK_HOURS, acceptedBy, isOpened, offerStatus, shiftStatus, winningAccept } from "./lifecycle";
 import { eligibilityFor } from "./rules";
 import type {
   DeclineReason, DemoEvent, ISODateTime, OfferStatus, Role, Seed, Shift, ShiftStatus, Site, Unavailability, Worker,
@@ -295,4 +295,49 @@ export function unavailabilityFor(world: World, workerId: string): Unavailabilit
       e.type === "UnavailabilityAdded" && e.workerId === workerId ? [{ workerId, start: e.start, end: e.end }] : [],
     ),
   ].sort((a, b) => toMs(a.start) - toMs(b.start));
+}
+
+// ---------------------------------------------------------------- The race
+
+/**
+ * Who else could take a shift ahead of the viewer: the first other worker it was offered to
+ * whose offer is still live and who can still take it (not since marked unavailable, say).
+ */
+export function otherTaker(world: World, shiftId: string, viewerId: string): string | null {
+  const { seed, events, now } = world;
+  const shift = seed.shifts.find((s) => s.id === shiftId);
+  if (!shift || !LIVE.includes(shiftStatus(events, shift, now))) return null;
+  const offered = events.flatMap((e) => (e.type === "OffersSent" && e.shiftId === shiftId ? e.workerIds : []));
+  return (
+    offered.find((id) => {
+      if (id === viewerId) return false;
+      const offer = offerStatus(events, shiftId, id);
+      return (offer === "sent" || offer === "seen") && eligibilityFor(seed, events, id, shiftId).eligible;
+    }) ?? null
+  );
+}
+
+/** The race: the first live offer on the viewer's phone that someone else could take first. */
+export function raceShift(world: World, viewerId: string): string | null {
+  const live = feedFor(world, viewerId)
+    .flatMap((d) => d.items)
+    .filter((i) => i.offerStatus === "sent" || i.offerStatus === "seen");
+  return live.find((i) => otherTaker(world, i.shift.id, viewerId))?.shift.id ?? null;
+}
+
+// ---------------------------------------------------------------- Banner
+
+/**
+ * The phone's "new shifts" banner as it stands now: of the offers it announced, those the
+ * worker can still take. It counts down as they accept or decline, and goes when none are left.
+ */
+export function bannerNow(world: World, workerId: string, shiftIds: string[]): { text: string; urgent: boolean } | null {
+  const live = feedFor(world, workerId)
+    .flatMap((d) => d.items)
+    .filter((i) => shiftIds.includes(i.shift.id) && (i.offerStatus === "sent" || i.offerStatus === "seen"));
+  if (live.length === 0) return null;
+  return {
+    text: `${live.length} new ${live.length === 1 ? "shift" : "shifts"} you can take`,
+    urgent: live.some((i) => hoursBetween(world.now, i.shift.start) <= AT_RISK_HOURS),
+  };
 }
