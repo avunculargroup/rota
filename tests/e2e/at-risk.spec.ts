@@ -14,7 +14,7 @@ test("Offer to marketplace moves it from At risk to Offered, and Noor gets it", 
   const offered = column(page, /Offered/).getByRole("article", { name: "Tonight, 3 pm – 11 pm, Brunswick" });
   await expect(offered).toContainText("Offered on the marketplace");
 
-  await viewAs(page, "Noor A. (marketplace)");
+  await viewAs(page, "Noor A.");
   await expect(phoneOf(page, "Noor A.").getByRole("article", { name: "Thu 14 Jan, 3 pm – 11 pm" })).toContainText("Brunswick");
   await expectNoSeriousA11yIssues(page);
 });

@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatClock, formatTime } from "@/domain/clock";
 import { SCENARIO } from "@/domain/scenario";
-import { feedFor } from "@/domain/selectors";
-import { demoStore, useDemoStore, worldOf } from "@/store/useDemoStore";
+import { demoStore, useDemoStore } from "@/store/useDemoStore";
 import { Button } from "@/components/ui/Button";
 import { Sheet, SheetClose, SheetDescription, SheetTitle } from "@/components/worker/Sheet";
+import { useRaceShift } from "./useRaceShift";
+import { WorkerOptions } from "./WorkerOptions";
 
 const PHONE_QUERY = "(max-width: 1023.98px)";
 const NOOR = "w-noor";
@@ -137,18 +138,13 @@ function StoryBar() {
   );
 }
 
-/** The presenter's other controls, each with a plain label and a line on what it does. */
+/** The phone's other controls, each with a plain label and a line on what it does. Clock controls are desktop-only: their effect shows on the board. */
 function MoreSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const seed = useDemoStore((s) => s.seed);
-  const events = useDemoStore((s) => s.events);
   const now = useDemoStore((s) => s.now);
   const viewerId = useDemoStore((s) => s.viewerWorkerId);
-  const { advanceClock, reset, setViewer, simulateOtherAccept } = demoStore.getState();
-
-  const raceShift = useMemo(() => {
-    const items = feedFor(worldOf({ seed, events, now }), viewerId).flatMap((d) => d.items);
-    return items.find((i) => i.offerStatus === "sent" || i.offerStatus === "seen")?.shift.id ?? null;
-  }, [seed, events, now, viewerId]);
+  const raceShift = useRaceShift();
+  const { reset, setViewer, simulateOtherAccept } = demoStore.getState();
 
   const row = "border-t border-line py-4";
   const help = "mt-1 text-meta text-muted";
@@ -167,21 +163,8 @@ function MoreSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open:
           onChange={(e) => setViewer(e.target.value)}
           className="mt-2 min-h-tap w-full rounded-md border-[1.5px] border-line-strong bg-surface px-3 text-body font-semibold text-ink"
         >
-          {seed.workers.map((w) => (
-            <option key={w.id} value={w.id}>
-              {w.firstName} {w.lastInitial}.{w.pool === "marketplace" ? " (marketplace)" : ""}
-            </option>
-          ))}
+          <WorkerOptions workers={seed.workers} />
         </select>
-      </div>
-
-      <div className={row}>
-        <p className="text-body font-semibold">Skip ahead</p>
-        <p className={help}>Move the demo clock forward, so shifts get closer to starting.</p>
-        <div className="mt-2 flex gap-2">
-          <Button className="flex-1 px-4" onClick={() => advanceClock(15)}>15 min</Button>
-          <Button className="flex-1 px-4" onClick={() => advanceClock(60)}>1 hour</Button>
-        </div>
       </div>
 
       <div className={row}>

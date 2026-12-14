@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { boardControls, phoneControls } from "./helpers";
 
 const bar = (page: Page) => page.getByRole("region", { name: "Demo controls" });
 const board = (page: Page) => page.getByRole("region", { name: "Manager's board" });
@@ -42,7 +43,7 @@ test("the sick-call scenario runs end to end and waits for the presenter", async
   await expect(caption(page)).toContainText("Step 8 of 8");
   await expect(bar(page).getByRole("button", { name: "Step" })).toBeDisabled();
 
-  await bar(page).getByLabel("Phone").selectOption({ label: "Noor A. (marketplace)" });
+  await phoneControls(page).getByLabel("View as").selectOption({ label: "Noor A." });
   const noor = page.getByRole("region", { name: "Noor A.'s phone" });
   await expect(noor.getByRole("article").filter({ hasText: "3 pm – 11 pm" })).toContainText("Brunswick");
 });
@@ -58,9 +59,9 @@ test("Play runs the script and holds at the first wait", async ({ page }) => {
 });
 
 test("the clock buttons and Reset", async ({ page }) => {
-  await bar(page).getByRole("button", { name: "+15 min" }).click();
+  await boardControls(page).getByRole("button", { name: "15 min" }).click();
   await expect(clock(page)).toHaveText("Thu 14 Jan, 6:15 am");
-  await bar(page).getByRole("button", { name: "+1 h" }).click();
+  await boardControls(page).getByRole("button", { name: "1 hour" }).click();
   await expect(clock(page)).toHaveText("Thu 14 Jan, 7:15 am");
   await stepTimes(page, 2);
   await bar(page).getByRole("button", { name: "Reset" }).click();
@@ -69,10 +70,10 @@ test("the clock buttons and Reset", async ({ page }) => {
   await expect(column(page, /Offered · 2/)).toBeVisible();
 });
 
-test("Someone else accepts takes Priya's first live offer", async ({ page }) => {
+test("Someone else takes it: Priya's first live offer goes to another worker", async ({ page }) => {
   const phone = page.getByRole("region", { name: "Priya S.'s phone" });
   const card = phone.getByRole("article").filter({ hasText: "3 pm – 11 pm" }).first();
-  await bar(page).getByRole("button", { name: "Someone else accepts" }).click();
+  await phoneControls(page).getByRole("button", { name: "Someone else takes it" }).click();
   await expect(card.getByRole("button", { name: "Accept" })).toBeDisabled();
   await expect(card).toContainText("Just filled");
 });
