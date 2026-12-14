@@ -51,14 +51,16 @@ export function UndoToast({ undo, events, onUndo }: Props) {
       >
         {undo ? (
           <>
-            <span>Shift accepted</span>
+            <span>
+              Shift accepted<span className="sr-only">. You can undo for 10 seconds.</span>
+            </span>
+            {/* The ticking countdown is hidden from screen readers so the live region doesn't announce it every second. */}
             <button
               type="button"
               onClick={onUndo}
-              aria-label={`Undo, ${secondsLeft} seconds left`}
               className="min-h-tap min-w-tap cursor-pointer rounded-pill px-3 font-semibold text-accent-on-dark"
             >
-              Undo · {secondsLeft} s
+              Undo<span aria-hidden="true"> · {secondsLeft} s</span>
             </button>
           </>
         ) : added ? (
