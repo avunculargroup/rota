@@ -39,6 +39,14 @@ describe("boardColumns at 6 am Thursday", () => {
     expect(board.offered[1]).toMatchObject({ offered: 6, seen: 3, declined: 1, declinesByReason: { already_busy: 1 } });
   });
 
+  it("counts anyone who answered an offer as having seen it", () => {
+    const answered = with_(start,
+      { type: "OfferDeclined", at: t("06:01"), shiftId: "sh-fri-pm-ntc", workerId: "w-priya", reason: "pay" },
+      { type: "OfferAccepted", at: t("06:02"), shiftId: "sh-fri-pm-ntc", workerId: "w-zoe" },
+    );
+    expect(boardColumns(answered).filled.find((c) => c.shift.id === "sh-fri-pm-ntc")).toMatchObject({ offered: 6, seen: 5, declined: 1 });
+  });
+
   it("says who filled a shift and how fast", () => {
     expect(board.filled[0]!.filledBy).toEqual({ workerId: "w-sam", name: "Sam T.", minutesToFill: 12 });
   });

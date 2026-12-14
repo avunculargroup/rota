@@ -54,3 +54,27 @@ describe("day labels", () => {
     expect(isSameDay("2027-01-15T00:00:00+11:00", "2027-01-14T23:59:00+11:00")).toBe(false);
   });
 });
+
+describe("board labels", () => {
+  it("formats the clock readout", async () => {
+    const { formatClock } = await import("@/domain/clock");
+    expect(formatClock("2027-01-14T06:20:00+11:00")).toBe("Thu 14 Jan, 6:20 am");
+  });
+
+  it("names the day relative to now: tonight, today, or the weekday", async () => {
+    const { relativeDay } = await import("@/domain/clock");
+    const now = "2027-01-14T06:00:00+11:00";
+    expect(relativeDay("2027-01-14T15:00:00+11:00", now)).toBe("Tonight");
+    expect(relativeDay("2027-01-14T07:00:00+11:00", now)).toBe("Today");
+    expect(relativeDay("2027-01-15T07:00:00+11:00", now)).toBe("Fri");
+  });
+
+  it("formats a duration in minutes, hours or days", async () => {
+    const { formatDuration } = await import("@/domain/clock");
+    expect(formatDuration(11)).toBe("11 min");
+    expect(formatDuration(59)).toBe("59 min");
+    expect(formatDuration(60)).toBe("1 h");
+    expect(formatDuration(1199)).toBe("20 h");
+    expect(formatDuration(60 * 49)).toBe("2 days");
+  });
+});
