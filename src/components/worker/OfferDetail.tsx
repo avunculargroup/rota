@@ -13,6 +13,7 @@ type Props = {
   breakLine: string | null;
   alsoOn: string[];
   storyTarget?: boolean;
+  held?: boolean; // the story's shift before the presenter's turn
   onClose: () => void;
   onAccept: () => void;
   onDecline: () => void;
@@ -22,7 +23,7 @@ const joinNames = (names: string[]) =>
   names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 
 /** The details sheet: everything about one shift, with Decline and Accept at the bottom. */
-export function OfferDetail({ item, now, breakLine, alsoOn, storyTarget, onClose, onAccept, onDecline }: Props) {
+export function OfferDetail({ item, now, breakLine, alsoOn, storyTarget, held, onClose, onAccept, onDecline }: Props) {
   if (!item) return null;
   const { shift, site, role, source, reason, travelMinutes } = item;
   const rows: [string, string][] = [
@@ -70,9 +71,10 @@ export function OfferDetail({ item, now, breakLine, alsoOn, storyTarget, onClose
           </div>
         ))}
       </dl>
-      <div className="mt-6 grid grid-cols-2 gap-3">
-        <Button onClick={onDecline}>Decline</Button>
-        <Button variant="primary" onClick={onAccept} className={storyTarget ? "story-target" : undefined}>
+      {held && <p className="mt-6 text-meta text-muted">You&rsquo;ll take this one at step 6 of the story.</p>}
+      <div className={held ? "mt-3 grid grid-cols-2 gap-3" : "mt-6 grid grid-cols-2 gap-3"}>
+        <Button onClick={onDecline} disabled={held}>Decline</Button>
+        <Button variant="primary" onClick={onAccept} disabled={held} className={storyTarget ? "story-target" : undefined}>
           Accept
         </Button>
       </div>

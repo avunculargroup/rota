@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { formatClock, formatTime } from "@/domain/clock";
-import { SCENARIO } from "@/domain/scenario";
-import { demoStore, useDemoStore } from "@/store/useDemoStore";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { formatClock, formatDuration, formatTime } from "@/domain/clock";
+import { holdMs, SCENARIO } from "@/domain/scenario";
+import { boardColumns, type BoardCard } from "@/domain/selectors";
+import { demoStore, useDemoStore, worldOf } from "@/store/useDemoStore";
 import { Button } from "@/components/ui/Button";
 import { Sheet, SheetClose, SheetDescription, SheetTitle } from "@/components/worker/Sheet";
 import { RaceControl } from "./RaceControl";
@@ -66,9 +67,35 @@ export function MobileDemo() {
   );
 }
 
+/** What the manager sees on the story's shift: the same numbers as its card on the desktop board. */
+function managerLine(c: BoardCard): string {
+  if (c.status === "filled" && c.filledBy) return `Filled by ${c.filledBy.name} in ${formatDuration(c.filledBy.minutesToFill)}`;
+  if (c.widened) return `${c.offered} offered · offered on the marketplace`;
+  if (c.offered === 0) return "Checking who can take it";
+  return `${c.offered} offered · ${c.seen} seen · ${c.declined ? `${c.declined} declined` : "no declines"}`;
+}
+
+/** The story's shift as Mei's manager sees it, so the steps that happen off Priya's phone still show something. */
+function ManagerSees({ shiftId }: { shiftId: string }) {
+  const seed = useDemoStore((s) => s.seed);
+  const events = useDemoStore((s) => s.events);
+  const now = useDemoStore((s) => s.now);
+  const card = useMemo(() => {
+    const b = boardColumns(worldOf({ seed, events, now }));
+    return [...b.at_risk, ...b.open, ...b.offered, ...b.filled].find((c) => c.shift.id === shiftId) ?? null;
+  }, [seed, events, now, shiftId]);
+  if (!card) return null;
+  return (
+    <p data-testid="manager-sees" className="mt-2 rounded-md bg-surface-sunk px-3 py-2 text-meta">
+      <span className="font-semibold">The manager sees {card.site.name}:</span> {managerLine(card)}
+    </p>
+  );
+}
+
 /**
- * The sick call's current caption, pinned to the bottom of the screen. Pause and Next while it
- * plays; at a wait, a hint instead (the button it names is highlighted and scrolled clear of the bar).
+ * The sick call's current caption, pinned to the bottom of the screen, with what the manager sees.
+ * Back, Pause and Next while it plays; at a wait, a hint instead (the button it names is highlighted
+ * and scrolled clear of the bar).
  */
 function StoryBar() {
   const now = useDemoStore((s) => s.now);
@@ -77,7 +104,7 @@ function StoryBar() {
   const viewerId = useDemoStore((s) => s.viewerWorkerId);
   const story = useStory();
   const ref = useRef<HTMLElement>(null);
-  const { play, pause, step, reset, setViewer } = demoStore.getState();
+  const { play, pause, step, back, reset, setViewer } = demoStore.getState();
 
   // Let the feed and the undo toast make room for the bar.
   useEffect(() => {
@@ -98,6 +125,7 @@ function StoryBar() {
       Show {stepViewer.firstName}&rsquo;s phone
     </Button>
   );
+  const holding = scenario.playing && !story.waiting && !story.done;
 
   return (
     <section
@@ -112,6 +140,21 @@ function StoryBar() {
       <p aria-live="polite" data-testid="story-caption" className="mt-1 text-body">
         {story.caption ?? SCENARIO[0]!.phone?.say ?? SCENARIO[0]!.say}
       </p>
+      {story.summary && (
+        <p data-testid="story-summary" className="mt-1 text-meta">
+          {story.summary}
+        </p>
+      )}
+      {story.focus && <ManagerSees shiftId={story.focus} />}
+      {holding && (
+        <div aria-hidden="true" className="mt-2 h-1 overflow-hidden rounded-pill bg-surface-sunk">
+          <div
+            key={`${story.stepNo}-${story.caption}`}
+            className="story-hold h-full bg-accent"
+            style={{ animationDuration: `${holdMs(story.caption)}ms` }}
+          />
+        </div>
+      )}
       {story.waiting ? (
         <div className="mt-3 flex items-center gap-2">
           {showPhone || (
@@ -130,6 +173,7 @@ function StoryBar() {
                 onClick={() => {
                   reset();
                   play();
+                  requestAnimationFrame(() => document.getElementById("story-next-phone")?.focus());
                 }}
               >
                 Play again
@@ -137,6 +181,9 @@ function StoryBar() {
             </>
           ) : (
             <>
+              <Button variant="quiet" className="px-3" onClick={back}>
+                Back
+              </Button>
               {scenario.playing ? (
                 <Button className="flex-1 px-4" onClick={pause}>
                   Pause
@@ -146,7 +193,7 @@ function StoryBar() {
                   Play
                 </Button>
               )}
-              <Button variant="ink" className="flex-1 px-4" onClick={step}>
+              <Button id="story-next-phone" variant="ink" className="flex-1 px-4" onClick={step}>
                 Next
               </Button>
             </>

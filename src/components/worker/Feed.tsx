@@ -11,6 +11,7 @@ type Props = {
   now: ISODateTime;
   pendingId: string | null;
   storyTargetId: string | null;
+  held: (shiftId: string) => boolean; // the story is holding this offer back until the presenter's turn
   similarFor: (shiftId: string) => FeedItem[];
   notShown: NotShownItem[];
   onOpen: (shiftId: string) => void;
@@ -20,7 +21,7 @@ type Props = {
 };
 
 /** Offers grouped by day, soonest first; an empty state; then what's hidden and why. */
-export function Feed({ days, now, pendingId, storyTargetId, similarFor, notShown, onOpen, onAccept, onDecline, onAvailability }: Props) {
+export function Feed({ days, now, pendingId, storyTargetId, held, similarFor, notShown, onOpen, onAccept, onDecline, onAvailability }: Props) {
   return (
     <div className="flex flex-col">
       {days.length === 0 ? (
@@ -49,6 +50,7 @@ export function Feed({ days, now, pendingId, storyTargetId, similarFor, notShown
                     item={item}
                     pending={pendingId === item.shift.id}
                     storyTarget={storyTargetId === item.shift.id}
+                    held={held(item.shift.id)}
                     similar={item.offerStatus === "lost" ? similarFor(item.shift.id) : []}
                     onOpen={onOpen}
                     onAccept={() => onAccept(item.shift.id)}
