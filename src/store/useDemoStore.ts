@@ -251,6 +251,11 @@ export function createDemoStore(seed: Seed = defaultSeed) {
         const { next, done } = s.scenario;
         const st = SCENARIO[next];
         if (done || !st) return;
+        // Undo is off while the story plays, so the accept toast has said its piece: clear it off the next step.
+        if (s.undo) {
+          clearUndoTimer();
+          set({ undo: null });
+        }
         // The clock follows the script, but never goes backwards.
         const at = scenarioTime(s.seed.startAt, st.time);
         if (toMs(at) > toMs(s.now)) set({ now: at });

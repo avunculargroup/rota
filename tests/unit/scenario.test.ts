@@ -106,6 +106,15 @@ describe("the sick-call scenario", () => {
     expect(s().scenario).toMatchObject({ next: 6, waiting: true }); // step 7 waits for the widen
   });
 
+  it("clears the accept toast when the story moves on, so it doesn't cover the next step", () => {
+    const { s, steps } = setup();
+    steps(6);
+    s().accept(SICK);
+    expect(s().undo).not.toBeNull();
+    steps(1);
+    expect(s().undo).toBeNull();
+  });
+
   it("Zoe's busy Thursday keeps her out of Brunswick tonight, so no one else can take it from Noor", () => {
     const { s, world, steps } = setup();
     steps(6);

@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { formatClock, formatDuration, formatTime } from "@/domain/clock";
+import { cardChange, changed, type CardChange } from "@/domain/changes";
+import { formatClock, formatDuration, formatTime, formatTimeRange, weekdayName } from "@/domain/clock";
 import { holdMs, SCENARIO } from "@/domain/scenario";
 import { boardColumns, type BoardCard } from "@/domain/selectors";
 import { demoStore, useDemoStore, worldOf } from "@/store/useDemoStore";
 import { Button } from "@/components/ui/Button";
+import { cn } from "@/components/ui/cn";
+import { StatusBadge, type BoardStatus } from "@/components/ui/StatusBadge";
 import { Sheet, SheetClose, SheetDescription, SheetTitle } from "@/components/worker/Sheet";
 import { RaceControl } from "./RaceControl";
 import { useStory } from "./useStory";
@@ -36,47 +39,82 @@ export function MobileDemo() {
 
   return (
     <div className="lg:hidden">
-      <section aria-label="About this demo" className="rounded-lg border border-line bg-surface p-4">
-        <p className="text-label uppercase text-muted">Sample data</p>
-        <p className="mt-1 text-body">
-          {viewerId === "w-priya" ? (
-            <>You&rsquo;re Priya, a care worker. When someone calls in sick, open shifts come to your phone.</>
-          ) : (
-            <>
-              You&rsquo;re looking at {viewer.firstName} {viewer.lastInitial}.&rsquo;s phone.
-            </>
-          )}
-        </p>
-        <div className="mt-4 flex flex-col gap-2 min-[360px]:flex-row">
-          {!started && (
-            <Button variant="primary" className="flex-1 whitespace-nowrap px-4" onClick={() => demoStore.getState().play()}>
-              Play the 6 am sick call
-            </Button>
-          )}
+      {started ? (
+        // While the story plays, the intro shrinks to one line so the phone's feed sits near the top.
+        <section
+          aria-label="About this demo"
+          className="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface py-2 pr-2 pl-4"
+        >
+          <p className="text-meta">
+            <span className="text-label uppercase text-muted">Sample data</span> ·{" "}
+            {viewer.firstName} {viewer.lastInitial}.&rsquo;s phone
+          </p>
           <Button className="px-5" aria-haspopup="dialog" onClick={() => setMoreOpen(true)}>
             More
           </Button>
-        </div>
-        <p data-testid="board-note" className="mt-3 text-meta text-muted">
-          The manager&rsquo;s board is on the desktop view.
-        </p>
-      </section>
+        </section>
+      ) : (
+        <section aria-label="About this demo" className="rounded-lg border border-line bg-surface p-4">
+          <p className="text-label uppercase text-muted">Sample data</p>
+          <p className="mt-1 text-body">
+            {viewerId === "w-priya" ? (
+              <>You&rsquo;re Priya, a care worker. When someone calls in sick, open shifts come to your phone.</>
+            ) : (
+              <>
+                You&rsquo;re looking at {viewer.firstName} {viewer.lastInitial}.&rsquo;s phone.
+              </>
+            )}
+          </p>
+          <div className="mt-4 flex flex-col gap-2 min-[360px]:flex-row">
+            <Button variant="primary" className="flex-1 whitespace-nowrap px-4" onClick={() => demoStore.getState().play()}>
+              Play the 6 am sick call
+            </Button>
+            <Button className="px-5" aria-haspopup="dialog" onClick={() => setMoreOpen(true)}>
+              More
+            </Button>
+          </div>
+          <p data-testid="board-note" className="mt-3 text-meta text-muted">
+            The manager&rsquo;s board is on the desktop view.
+          </p>
+        </section>
+      )}
       {started && <StoryBar />}
       <MoreSheet open={moreOpen} onOpenChange={setMoreOpen} />
     </div>
   );
 }
 
-/** What the manager sees on the story's shift: the same numbers as its card on the desktop board. */
-function managerLine(c: BoardCard): string {
-  if (c.status === "filled" && c.filledBy) return `Filled by ${c.filledBy.name} in ${formatDuration(c.filledBy.minutesToFill)}`;
-  if (c.widened) return `${c.offered} offered · offered on the marketplace`;
-  if (c.offered === 0) return "Checking who can take it";
-  return `${c.offered} offered · ${c.seen} seen · ${c.declined ? `${c.declined} declined` : "no declines"}`;
+const STATS = [
+  { key: "offered", word: "offered" },
+  { key: "seen", word: "seen" },
+  { key: "declined", word: "said no" },
+] as const;
+
+/** One number on the manager's card; when it went up at this step it's tinted and says by how much. */
+function Stat({ n, word, up }: { n: number; word: string; up: number }) {
+  return (
+    <li
+      data-changed={up > 0 ? "" : undefined}
+      className={cn("inline-flex h-7 items-center gap-1 rounded-sm px-2 text-meta", up > 0 ? "bg-accent-soft font-semibold text-ink" : "bg-surface-sunk text-ink")}
+    >
+      {n} {word}
+      {up > 0 && (
+        <>
+          <span aria-hidden="true" className="text-accent">
+            +{up}
+          </span>
+          <span className="sr-only">, {up} more than before</span>
+        </>
+      )}
+    </li>
+  );
 }
 
-/** The story's shift as Mei's manager sees it, so the steps that happen off Priya's phone still show something. */
-function ManagerSees({ shiftId }: { shiftId: string }) {
+/**
+ * The story's shift as Mei's manager sees it, so the steps that happen off Priya's phone still show
+ * something: the card flashes when it changes, and the numbers that moved at this step say by how much.
+ */
+function ManagerSees({ shiftId, stepNo }: { shiftId: string; stepNo: number }) {
   const seed = useDemoStore((s) => s.seed);
   const events = useDemoStore((s) => s.events);
   const now = useDemoStore((s) => s.now);
@@ -84,11 +122,51 @@ function ManagerSees({ shiftId }: { shiftId: string }) {
     const b = boardColumns(worldOf({ seed, events, now }));
     return [...b.at_risk, ...b.open, ...b.offered, ...b.filled].find((c) => c.shift.id === shiftId) ?? null;
   }, [seed, events, now, shiftId]);
+
+  // Compare with the last look each time the story moves; a step that leaves the card alone marks nothing.
+  const sig = card ? [card.shift.id, card.status, card.offered, card.seen, card.declined, card.widened, card.filledBy?.name ?? ""].join("|") : "";
+  const last = useRef<BoardCard | null>(null);
+  const [change, setChange] = useState<{ sig: string; c: CardChange } | null>(null);
+  useEffect(() => {
+    if (!card) return;
+    const c = cardChange(last.current, card);
+    last.current = card;
+    setChange(changed(c) ? { sig, c } : null);
+    // The card is read when its signature or the step changes, and not on every new object.
+  }, [sig, stepNo]);
+
   if (!card) return null;
+  const c = change?.c;
+  const when = `${weekdayName(card.shift.start).slice(0, 3)} ${formatTimeRange(card.shift.start, card.shift.end)}`;
   return (
-    <p data-testid="manager-sees" className="mt-2 rounded-md bg-surface-sunk px-3 py-2 text-meta">
-      <span className="font-semibold">The manager sees {card.site.name}:</span> {managerLine(card)}
-    </p>
+    <div
+      key={change?.sig ?? "same"}
+      data-testid="manager-sees"
+      className={cn("mt-2 rounded-md border border-line bg-surface px-3 py-2", change && "motion-safe:animate-[card-flash_2.4s_ease-out]")}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-meta">
+          <span className="font-semibold">The manager sees</span> {card.site.name} · {when}
+        </p>
+        <span className={cn("shrink-0 rounded-sm", c?.status && "story-focus")}>
+          <StatusBadge status={card.status as BoardStatus} />
+        </span>
+      </div>
+      {card.filledBy ? (
+        <p className="mt-1 text-meta font-semibold">
+          Filled by {card.filledBy.name} in {formatDuration(card.filledBy.minutesToFill)}
+        </p>
+      ) : card.offered === 0 ? (
+        <p className="mt-1 text-meta">Checking who can take it</p>
+      ) : (
+        <ul aria-label="Offer numbers" className="mt-1.5 flex flex-wrap gap-1.5">
+          {STATS.map((st) => (
+            <Stat key={st.key} n={card[st.key]} word={st.word} up={c && !c.fresh ? c[st.key] : 0} />
+          ))}
+          {card.widened && <li className="inline-flex h-7 items-center rounded-sm bg-surface-sunk px-2 text-meta text-ink">On the marketplace</li>}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -145,7 +223,7 @@ function StoryBar() {
           {story.summary}
         </p>
       )}
-      {story.focus && <ManagerSees shiftId={story.focus} />}
+      {story.focus && <ManagerSees shiftId={story.focus} stepNo={story.stepNo} />}
       {holding && (
         <div aria-hidden="true" className="mt-2 h-1 overflow-hidden rounded-pill bg-surface-sunk">
           <div
