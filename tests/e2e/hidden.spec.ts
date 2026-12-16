@@ -1,12 +1,13 @@
 // FR-1, FR-11, FR-14: Jordan is unavailable on Thursday, so he isn't offered the sick call.
 import { expect, test } from "@playwright/test";
 import { expectNoSeriousA11yIssues } from "./axe";
-import { column, openSickCall, phoneOf, viewAs } from "./helpers";
+import { column, openSickCall, phoneOf } from "./helpers";
 
 test("the Thursday shift is hidden from Jordan, explained to him and to the manager", async ({ page }) => {
   await page.goto("/?phone=1");
   await openSickCall(page);
-  await viewAs(page, "Jordan K.");
+  // Jordan isn't in the picker (he's there to be ruled out), so switch to him directly.
+  await page.evaluate(() => window.__rota!.getState().setViewer("w-jordan"));
   const p = phoneOf(page, "Jordan K.");
 
   await expect(p.getByRole("article", { name: "Thu 14 Jan, 7 am – 3 pm" })).toHaveCount(0);

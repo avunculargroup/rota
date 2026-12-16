@@ -306,7 +306,7 @@ function MoreSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open:
           onChange={(e) => setViewer(e.target.value)}
           className="mt-2 min-h-tap w-full rounded-md border-[1.5px] border-line-strong bg-surface px-3 text-body font-semibold text-ink"
         >
-          <WorkerOptions workers={seed.workers} />
+          <WorkerOptions workers={seed.workers} currentId={viewerId} />
         </select>
       </div>
 

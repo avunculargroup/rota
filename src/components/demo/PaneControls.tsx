@@ -34,7 +34,7 @@ export function PhoneControls() {
           onChange={(e) => setViewer(e.target.value)}
           className="min-h-tap rounded-md border-[1.5px] border-line-strong bg-surface px-3 text-meta font-semibold text-ink"
         >
-          <WorkerOptions workers={seed.workers} />
+          <WorkerOptions workers={seed.workers} currentId={viewerId} />
         </select>
       </label>
       <RaceControl buttonClassName={small} />
