@@ -12,6 +12,7 @@ type Props = {
   pending: boolean;
   storyTarget?: boolean; // the sick-call story is waiting for this Accept
   held?: boolean; // the story's shift before the presenter's turn: shown, but not yet theirs to take
+  arrived?: boolean; // landed while the phone was on screen and not looked at yet
   similar: FeedItem[];
   onOpen: (shiftId: string) => void;
   onAccept: () => void;
@@ -22,7 +23,7 @@ type Props = {
  * One offer, ordered by what decides it: when, pay, where, then why. The whole
  * card opens details. States: default, pending, just filled, withdrawn.
  */
-export function OfferCard({ item, pending, storyTarget, held, similar, onOpen, onAccept, onDecline }: Props) {
+export function OfferCard({ item, pending, storyTarget, held, arrived, similar, onOpen, onAccept, onDecline }: Props) {
   const { shift, site, role, source, reason, offerStatus } = item;
   const gone = offerStatus === "lost" || offerStatus === "withdrawn";
   const label = `${formatDay(shift.start)}, ${timeRange(shift)}`;
@@ -82,7 +83,12 @@ export function OfferCard({ item, pending, storyTarget, held, similar, onOpen, o
       aria-label={label}
       aria-busy={pending}
       onClick={() => !pending && onOpen(shift.id)}
-      className={cn("flex flex-col gap-2 rounded-md border border-line bg-surface p-4", !pending && "cursor-pointer")}
+      data-arrived={arrived ? "" : undefined}
+      className={cn(
+        "flex flex-col gap-2 rounded-md border border-line bg-surface p-4",
+        !pending && "cursor-pointer",
+        arrived && "story-focus motion-safe:animate-[card-flash_2.4s_ease-out]",
+      )}
     >
       <button
         type="button"
@@ -98,7 +104,14 @@ export function OfferCard({ item, pending, storyTarget, held, similar, onOpen, o
         <span className="text-meta text-muted">{meta}</span>
         <span className="sr-only">, details</span>
       </button>
-      <Chip tone={source === "team" ? "team" : "neutral"}>{source === "team" ? "Your team" : "Marketplace"}</Chip>
+      <div className="flex flex-wrap gap-2">
+        {arrived && (
+          <span data-testid="offer-new" className="inline-flex h-[26px] items-center self-start rounded-sm bg-ink px-[10px] text-chip text-surface">
+            New
+          </span>
+        )}
+        <Chip tone={source === "team" ? "team" : "neutral"}>{source === "team" ? "Your team" : "Marketplace"}</Chip>
+      </div>
       {reason && <p className="border-t border-line pt-2 text-body">{sentence(reason)}</p>}
       {held && (
         <p data-testid="story-held" className="text-meta text-muted">

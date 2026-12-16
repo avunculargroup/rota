@@ -67,8 +67,18 @@ export function Phone() {
   const held = useStoryHolds();
   const story = useStory();
 
+  // A shift that lands in My shifts while Open shifts is showing gets a "1 new" on the tab, so it doesn't just vanish.
+  const [newMine, setNewMine] = useState(0);
+  const mineCount = useRef(mine.length);
+  const showTab = (t: Tab) => {
+    setTab(t);
+    if (t === "mine") setNewMine(0);
+  };
+
   // A new viewer starts on a clean phone.
   useEffect(() => {
+    mineCount.current = mine.length;
+    setNewMine(0);
     if (pendingTimer.current) clearTimeout(pendingTimer.current);
     setPendingId(null);
     setDetailId(null);
@@ -76,7 +86,15 @@ export function Phone() {
     setCancelId(null);
     setAvailabilityOpen(false);
     setTab("open");
+    // Only on a new viewer: mine.length is read here as the starting count.
   }, [viewerId]);
+  useEffect(() => {
+    const by = mine.length - mineCount.current;
+    mineCount.current = mine.length;
+    if (by > 0 && tab !== "mine") setNewMine((n) => n + by);
+    else if (by < 0) setNewMine((n) => Math.max(0, n + by));
+    // Counted only when the count moves, not when the tab changes.
+  }, [mine.length]);
   useEffect(() => () => void (pendingTimer.current && clearTimeout(pendingTimer.current)), []);
 
   const open = (shiftId: string) => {
@@ -122,11 +140,11 @@ export function Phone() {
                   aria-selected={tab === t.id}
                   aria-controls="phone-panel"
                   tabIndex={tab === t.id ? 0 : -1}
-                  onClick={() => setTab(t.id)}
+                  onClick={() => showTab(t.id)}
                   onKeyDown={(e) => {
                     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
                     const next: Tab = tab === "open" ? "mine" : "open";
-                    setTab(next);
+                    showTab(next);
                     document.getElementById(`tab-${next}`)?.focus();
                   }}
                   className={cn(
@@ -135,6 +153,12 @@ export function Phone() {
                   )}
                 >
                   {t.label}
+                  {t.id === "mine" && newMine > 0 && (
+                    <span data-testid="mine-new" className="ml-1.5 rounded-pill bg-ink px-2 py-0.5 text-label text-surface">
+                      <span className="sr-only">, </span>
+                      {newMine} new
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
@@ -150,11 +174,13 @@ export function Phone() {
           >
             {tab === "open" ? (
               <Feed
+                key={viewerId}
                 days={days}
                 now={now}
                 pendingId={pendingId}
                 storyTargetId={storyTargetId}
                 held={held}
+                revealArrivals={story.started}
                 similarFor={(id) => similarShifts(world, viewerId, id)}
                 notShown={notShown}
                 onOpen={open}

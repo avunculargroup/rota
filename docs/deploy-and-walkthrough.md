@@ -16,8 +16,10 @@ There's no backend and no environment variables, so the default Next.js settings
 Open the link on a real phone and run through this list. The `mobile.spec.ts` test covers the layout at 390 × 844, but not a real device.
 
 - [ ] The page loads with no sideways scrolling.
-- [ ] **Play the 6 am sick call** starts the story bar. Each step stays long enough to read, with a thin bar filling while it waits. **Next** moves on straight away, **Back** goes back a step and **Pause** stops it moving by itself.
-- [ ] Under each caption, a line says what the manager sees on Mei's shift, so steps that happen off Priya's phone still show a change.
+- [ ] **Play the 6 am sick call** starts the story bar, and the intro above the phone shrinks to one line. Each step stays long enough to read, with a thin bar filling while it waits. **Next** moves on straight away, **Back** goes back a step and **Pause** stops it moving by itself.
+- [ ] Under each caption, a small card shows what the manager sees on the story's shift. It flashes when it changes, and the number that moved at that step is tinted with a "+1" or "+3" beside it, so steps that happen off Priya's phone still show a change.
+- [ ] At step 2, Mei's shift lands on Priya's phone with a "New" label and a ring, scrolled into view above the bar. The label goes at step 3, once Priya has seen it.
+- [ ] After Accept at step 6, the **My shifts** tab says "1 new", and the "Shift accepted" toast clears when you press **Next**.
 - [ ] Before step 6, Accept and Decline on Mei's shift are greyed out with a line saying you'll take it at step 6.
 - [ ] At step 6 the bar shows a hint instead of the controls, and the highlighted **Accept** sits above the bar. Tapping it shows "It's yours" and waits for **Next**.
 - [ ] At the end, a short summary appears, **Show Noor's phone** switches to Noor and **Play again** restarts.

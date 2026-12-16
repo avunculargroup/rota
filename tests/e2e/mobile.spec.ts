@@ -18,20 +18,43 @@ test("on a phone there's one thing to press, and the sick call plays to the end"
   const story = page.getByRole("region", { name: "Sick call story" });
   await expect(story).toBeVisible();
   await story.getByRole("button", { name: "Pause" }).tap();
+  // Once it plays, the intro shrinks to one line so the feed sits near the top.
+  await expect(page.getByTestId("board-note")).toBeHidden();
+  await expect(page.getByRole("region", { name: "About this demo" })).toContainText("Priya S.’s phone");
   const next = story.getByRole("button", { name: "Next" });
-  // Steps that happen off Priya's phone still show something: what the manager sees.
+  const p = phoneOf(page, "Priya S.");
+  const mei = p.getByRole("article", { name: "Thu 14 Jan, 7 am – 3 pm" });
+
+  // Step 2: Mei's shift lands on Priya's phone marked New, and is scrolled clear of the bar.
   await next.tap();
+  await expect(mei.getByTestId("offer-new")).toBeVisible();
+  await expect
+    .poll(async () => {
+      const c = (await mei.boundingBox())!;
+      const b = (await story.boundingBox())!;
+      return c.y > 0 && c.y < b.y;
+    })
+    .toBe(true);
+  const manager = story.getByTestId("manager-sees");
+  await expect(manager.locator("[data-changed]")).toHaveText(/4 offered/);
+
+  // Step 3: off Priya's phone, the manager's card shows what moved and by how much. Priya has seen it, so it's no longer New.
   await next.tap();
-  await expect(story.getByTestId("manager-sees")).toContainText("4 offered · 3 seen");
-  for (let i = 0; i < 3; i++) await next.tap();
+  await expect(manager).toContainText("4 offered");
+  await expect(manager.locator("[data-changed]")).toHaveText(/3 seen/);
+  await expect(mei.getByTestId("offer-new")).toHaveCount(0);
+  await next.tap();
+  await expect(manager.locator("[data-changed]")).toHaveText(/1 said no/);
+  for (let i = 0; i < 2; i++) await next.tap();
   await expect(story).toContainText("Step 6 of 8 · waiting for you");
   await expect(story).not.toContainText(/board/i);
 
   // Waiting: a hint instead of Pause and Next, and the Accept it means is scrolled clear of the bar.
   await expect(next).toHaveCount(0);
   await expect(story.getByTestId("story-hint")).toBeVisible();
-  const p = phoneOf(page, "Priya S.");
-  const accept = p.getByRole("article", { name: "Thu 14 Jan, 7 am – 3 pm" }).getByRole("button", { name: "Accept" });
+  // Nothing moved on the manager's card at this step, so nothing is marked.
+  await expect(manager.locator("[data-changed]")).toHaveCount(0);
+  const accept = mei.getByRole("button", { name: "Accept" });
   await expect(accept).toHaveClass(/story-target/);
   await expect
     .poll(async () => {
@@ -53,9 +76,14 @@ test("on a phone there's one thing to press, and the sick call plays to the end"
 
   // It says what happened and waits for Next. No board on a phone: the manager widens Brunswick by themselves.
   await expect(story).toContainText("It's yours");
-  await expect(story.getByTestId("manager-sees")).toContainText("Filled by Priya S.");
+  await expect(manager).toContainText("Filled by Priya S.");
+  // The shift doesn't just vanish from the feed: My shifts says it has a new one.
+  await expect(p.getByTestId("mine-new")).toContainText("1 new");
   await story.getByRole("button", { name: "Next" }).tap();
   await expect(story).toContainText("Step 7 of 8");
+  // The accept toast clears so it doesn't cover the next step.
+  await expect(p.getByText("Shift accepted")).toBeHidden();
+  await expect(manager).toContainText("Brunswick");
   await story.getByRole("button", { name: "Next" }).tap();
   await expect(story).toContainText("Step 8 of 8");
   await expect(story.getByRole("button", { name: "Play again" })).toBeVisible();
