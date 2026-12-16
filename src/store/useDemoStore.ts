@@ -5,7 +5,7 @@ import { createStore } from "zustand/vanilla";
 import { addMinutes, hoursBetween, toMs } from "@/domain/clock";
 import { AT_RISK_HOURS, offerStatus, shiftStatus, winningAccept } from "@/domain/lifecycle";
 import { eligibleWorkerIds } from "@/domain/rules";
-import { SCENARIO, SCENARIO_STEP_MS, scenarioTime } from "@/domain/scenario";
+import { holdMs, SCENARIO, scenarioTime, storyView } from "@/domain/scenario";
 import { feedFor, otherTaker, type World } from "@/domain/selectors";
 import type { DeclineReason, DemoEvent, ISODateTime, Seed } from "@/domain/types";
 import { seed as defaultSeed } from "@/seed/seed";
@@ -40,7 +40,8 @@ export type DemoActions = {
   setViewer(workerId: string): void;
   dismissBanner(): void;
   step(): void; // runs the next scenario step, or checks a waiting one
-  play(): void; // a step every SCENARIO_STEP_MS, holding at waits
+  back(): void; // goes back one step, replaying the story up to it
+  play(): void; // moves on by itself, holding each step long enough to read (holdMs), and stopping at waits
   pause(): void;
   reset(): void;
   setScenarioOnPhone(onPhone: boolean): void;
@@ -70,9 +71,9 @@ export function createDemoStore(seed: Seed = defaultSeed) {
     if (undoTimer) clearTimeout(undoTimer);
     undoTimer = null;
   };
-  let playTimer: ReturnType<typeof setInterval> | null = null;
+  let playTimer: ReturnType<typeof setTimeout> | null = null;
   const clearPlayTimer = () => {
-    if (playTimer) clearInterval(playTimer);
+    if (playTimer) clearTimeout(playTimer);
     playTimer = null;
   };
 
@@ -106,20 +107,38 @@ export function createDemoStore(seed: Seed = defaultSeed) {
       bannerAfter(shiftId, workerIds);
     };
 
-    const startPlayTimer = () => {
+    /** While playing, the next step comes once there's been time to read this one. */
+    const scheduleNext = () => {
       clearPlayTimer();
-      playTimer = setInterval(() => get().step(), SCENARIO_STEP_MS);
+      const s = get();
+      if (!s.scenario.playing || s.scenario.waiting || s.scenario.done) return;
+      const { caption } = storyView(s.scenario, s.scenarioOnPhone, s.viewerWorkerId);
+      playTimer = setTimeout(() => {
+        playTimer = null;
+        get().step();
+      }, holdMs(caption));
     };
 
-    /** The presenter did what a waiting step asked: move past it, and let the story carry on by itself. */
+    /**
+     * The presenter did what a waiting step asked: move past it and say what happened. The story
+     * then waits for Next, so the result stays on screen for as long as people want to look at it.
+     */
     const carryOn = () => {
       const { scenario } = get();
       const st = SCENARIO[scenario.next];
       if (!scenario.waiting || !st?.waitFor?.(worldOf(get()))) return;
       const done = scenario.next + 1 >= SCENARIO.length;
-      set({ scenario: { next: scenario.next + 1, waiting: false, playing: !done, done } });
-      if (done) clearPlayTimer();
-      else startPlayTimer(); // a full beat to see the result before the next step
+      clearPlayTimer();
+      set({ scenario: { next: scenario.next + 1, waiting: false, playing: false, done } });
+    };
+
+    /** Replaying the story for Back: does what a waiting step asked, as the presenter would have. */
+    const doTarget = (index: number) => {
+      const target = SCENARIO[index]?.target;
+      if (!target) return;
+      if (target.action === "widen") return get().widen(target.shiftId);
+      append({ type: "OfferAccepted", at: get().now, shiftId: target.shiftId, workerId: target.workerId });
+      carryOn();
     };
 
     return {
@@ -245,17 +264,30 @@ export function createDemoStore(seed: Seed = defaultSeed) {
         if (added.length) append(...added);
         for (const e of added) if (e.type === "OffersSent") bannerAfter(e.shiftId, e.workerIds);
         const isDone = next + 1 >= SCENARIO.length;
-        if (isDone) clearPlayTimer();
         set({ scenario: { next: next + 1, waiting: false, playing: isDone ? false : get().scenario.playing, done: isDone } });
+        // Next while playing restarts the hold, so the step it shows gets its full reading time too.
+        scheduleNext();
+      },
+
+      back() {
+        const s = get();
+        const { index } = storyView(s.scenario, s.scenarioOnPhone);
+        if (index < 0) return;
+        // Events can't be taken back, so rebuild the story from the start up to the step before.
+        clearUndoTimer();
+        clearPlayTimer();
+        set({ ...initialState(s.seed), scenarioOnPhone: s.scenarioOnPhone });
+        for (let i = 0; i < index; i++) {
+          get().step();
+          if (get().scenario.waiting && i < index - 1) doTarget(i);
+        }
       },
 
       play() {
         const s = get();
         if (s.scenario.done || s.scenario.playing) return;
         set({ scenario: { ...s.scenario, playing: true } });
-        get().step();
-        if (!get().scenario.playing) return;
-        startPlayTimer();
+        get().step(); // the next step now, then one each time there's been time to read it
       },
 
       pause() {

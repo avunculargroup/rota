@@ -71,6 +71,14 @@ body { margin: 0; font-variant-numeric: tabular-nums; }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes card-flash { from { box-shadow: 0 0 0 4px var(--accent-soft); background: var(--accent-soft); } to { box-shadow: 0 0 0 0 transparent; background: var(--surface); } }
 
+/* The card the story is about: a steady ring, with an "In the story" label so it isn't colour alone. */
+.story-focus { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--focus); }
+
+/* While the story plays by itself, a thin bar fills over the time it holds the step. */
+@keyframes story-hold { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.story-hold { transform-origin: left; animation-name: story-hold; animation-timing-function: linear; animation-fill-mode: forwards; }
+@media (prefers-reduced-motion: reduce) { .story-hold { display: none; } }
+
 /* The one button the story is waiting for: a ring that gently pulses (steady with reduced motion). */
 .story-target { box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--focus); }
 @media (prefers-reduced-motion: no-preference) {

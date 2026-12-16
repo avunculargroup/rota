@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { shiftStatus } from "@/domain/lifecycle";
-import { SCENARIO, SCENARIO_STEP_MS, storyView } from "@/domain/scenario";
+import { holdMs, MIN_HOLD_MS, MS_PER_WORD, SCENARIO, SCENARIO_SUMMARY, storyHolds, storyView } from "@/domain/scenario";
 import { boardColumns, feedFor, notOffered, otherTaker, raceShift } from "@/domain/selectors";
 import { createDemoStore, worldOf } from "@/store/useDemoStore";
 
@@ -28,7 +28,22 @@ describe("the sick-call scenario", () => {
   it("has eight steps, two of which wait for the presenter", () => {
     expect(SCENARIO).toHaveLength(8);
     expect(SCENARIO.filter((st) => st.waitFor).map((st) => st.time)).toEqual(["06:14", "06:20"]);
-    expect(SCENARIO_STEP_MS).toBe(2500);
+  });
+
+  it("holds each step long enough to read: at least 4 seconds, or 0.3 seconds a word", () => {
+    expect(MIN_HOLD_MS).toBe(4_000);
+    expect(holdMs("Hamish declines.")).toBe(4_000);
+    expect(holdMs(Array(20).fill("word").join(" "))).toBe(20 * MS_PER_WORD);
+    expect(holdMs(null)).toBe(4_000);
+    for (const st of SCENARIO) expect(holdMs(st.say)).toBeGreaterThanOrEqual(MIN_HOLD_MS);
+  });
+
+  it("marks the shift each step is about: Mei's until Priya takes it, then Brunswick tonight", () => {
+    expect(SCENARIO.map((st) => st.focus)).toEqual([SICK, SICK, SICK, SICK, SICK, SICK, BWK, BWK]);
+  });
+
+  it("brings the phone in at step 2, when the offer reaches Priya", () => {
+    expect(SCENARIO[1]).toMatchObject({ showsPhone: true, viewer: "w-priya" });
   });
 
   it("1. opens the sick-call shift at 6:02", () => {
@@ -78,13 +93,16 @@ describe("the sick-call scenario", () => {
     expect(s().scenario).toMatchObject({ next: 6, waiting: false });
   });
 
-  it("carries on by itself after the presenter's action, even when paused", () => {
+  it("after the presenter's action, shows what happened and waits for Next", () => {
     const { s, steps } = setup();
-    steps(6);
-    expect(s().scenario).toMatchObject({ next: 5, waiting: true, playing: false });
+    s().play();
+    vi.advanceTimersByTime(120_000);
+    expect(s().scenario).toMatchObject({ next: 5, waiting: true, playing: true });
     s().accept(SICK);
-    expect(s().scenario).toMatchObject({ next: 6, waiting: false, playing: true });
-    vi.advanceTimersByTime(SCENARIO_STEP_MS);
+    expect(s().scenario).toMatchObject({ next: 6, waiting: false, playing: false });
+    vi.advanceTimersByTime(120_000);
+    expect(s().scenario.next).toBe(6); // nothing moves until Next
+    steps(1);
     expect(s().scenario).toMatchObject({ next: 6, waiting: true }); // step 7 waits for the widen
   });
 
@@ -136,6 +154,55 @@ describe("the sick-call scenario", () => {
     }
   });
 
+  it("Back rebuilds the story up to the step before, and asks for the presenter's action again", () => {
+    const { s, card, steps } = setup();
+    steps(5);
+    s().back();
+    expect(s().scenario).toMatchObject({ next: 4, waiting: false, playing: false });
+    expect(card(SICK).declinesByReason).toMatchObject({ too_far: 1 });
+    expect(card(SICK).declinesByReason.already_busy ?? 0).toBe(0);
+    expect(s().now).toBe("2027-01-14T06:09:00+11:00");
+
+    // From step 7, Back goes to Priya's turn, waiting for Accept again.
+    steps(2);
+    s().accept(SICK);
+    steps(1);
+    expect(s().scenario).toMatchObject({ next: 6, waiting: true });
+    s().back();
+    expect(s().scenario).toMatchObject({ next: 5, waiting: true });
+    expect(card(SICK).status).toBe("at_risk");
+
+    // From the end, Back goes to step 7, with Priya's accept replayed.
+    s().accept(SICK);
+    steps(1);
+    s().widen(BWK);
+    steps(1);
+    expect(s().scenario.done).toBe(true);
+    s().back();
+    expect(s().scenario).toMatchObject({ next: 6, waiting: true, done: false });
+    expect(card(SICK).filledBy?.name).toBe("Priya S.");
+    expect(s().undo).toBeNull();
+  });
+
+  it("Back from step 1 returns to the start", () => {
+    const { s, steps } = setup();
+    steps(1);
+    s().back();
+    expect(s().scenario).toEqual({ next: 0, waiting: false, playing: false, done: false });
+    expect(s().events).toEqual(s().seed.events);
+  });
+
+  it("holds Priya's Accept on Mei's shift until her turn, and only while the story runs", () => {
+    const at = (next: number, more: Partial<{ waiting: boolean; playing: boolean; done: boolean }> = {}) =>
+      ({ next, waiting: false, playing: false, done: false, ...more });
+    expect(storyHolds(at(0), SICK)).toBe(false); // before the story
+    expect(storyHolds(at(2), SICK)).toBe(true);
+    expect(storyHolds(at(5), SICK)).toBe(true); // step 5 on screen
+    expect(storyHolds(at(5, { waiting: true }), SICK)).toBe(false); // step 6: her turn
+    expect(storyHolds(at(2), "sh-fri-pm-ntc")).toBe(false); // other offers stay open
+    expect(storyHolds(at(8, { done: true }), SICK)).toBe(false);
+  });
+
   it("never moves the clock backwards", () => {
     const { s, steps } = setup();
     s().advanceClock(30);
@@ -143,27 +210,38 @@ describe("the sick-call scenario", () => {
     expect(s().now).toBe("2027-01-14T06:30:00+11:00");
   });
 
-  it("plays a step every 2.5 seconds, pauses at a wait, and carries on after the accept", () => {
+  it("plays each step for its reading time, then holds at a wait", () => {
     const { s } = setup();
     s().play();
-    expect(s().scenario.playing).toBe(true);
-    vi.advanceTimersByTime(SCENARIO_STEP_MS * 10);
+    expect(s().scenario).toMatchObject({ next: 1, playing: true }); // step 1 straight away
+    const step1 = holdMs(storyView(s().scenario, false).caption);
+    vi.advanceTimersByTime(step1 - 1);
+    expect(s().scenario.next).toBe(1); // not before it's had its time
+    vi.advanceTimersByTime(1);
+    expect(s().scenario.next).toBe(2);
+    vi.advanceTimersByTime(120_000);
     expect(s().scenario).toMatchObject({ next: 5, waiting: true, playing: true });
-    s().accept(SICK);
-    vi.advanceTimersByTime(SCENARIO_STEP_MS * 2);
-    expect(s().scenario).toMatchObject({ next: 6, waiting: true });
-    s().widen(BWK);
-    vi.advanceTimersByTime(SCENARIO_STEP_MS * 3);
-    expect(s().scenario).toMatchObject({ done: true, playing: false });
+  });
+
+  it("Next while playing gives the step it shows its full reading time", () => {
+    const { s } = setup();
+    s().play();
+    vi.advanceTimersByTime(MIN_HOLD_MS - 1);
+    s().step(); // Next: step 2
+    const step2 = holdMs(storyView(s().scenario, false).caption);
+    vi.advanceTimersByTime(step2 - 1);
+    expect(s().scenario.next).toBe(2);
+    vi.advanceTimersByTime(1);
+    expect(s().scenario.next).toBe(3);
   });
 
   it("pauses and resets", () => {
     const { s } = setup();
     s().play();
-    vi.advanceTimersByTime(SCENARIO_STEP_MS * 2);
+    vi.advanceTimersByTime(MIN_HOLD_MS * 3);
     s().pause();
     const at = s().scenario.next;
-    vi.advanceTimersByTime(SCENARIO_STEP_MS * 4);
+    vi.advanceTimersByTime(120_000);
     expect(s().scenario.next).toBe(at);
     s().reset();
     expect(s().scenario).toEqual({ next: 0, waiting: false, playing: false, done: false });
@@ -194,9 +272,17 @@ describe("the story view", () => {
     expect(storyView(at(7), true).caption).toBe(SCENARIO[6]!.phone!.say);
   });
 
-  it("ends on Noor's offer, with nothing left to press in the story", () => {
-    expect(storyView(at(8, { done: true }), false)).toMatchObject({ started: false, done: true, stepNo: 8, target: null });
+  it("ends on Noor's offer and a summary, with nothing left to press in the story", () => {
+    expect(storyView(at(8, { done: true }), false)).toMatchObject({
+      started: false, done: true, stepNo: 8, target: null, summary: SCENARIO_SUMMARY, focus: null,
+    });
     expect(SCENARIO.at(-1)!.viewer).toBe("w-noor");
+  });
+
+  it("stops asking to show Noor's phone once it's on screen", () => {
+    expect(storyView(at(8, { done: true }), false, "w-priya").caption).toMatch(/Show Noor's phone/);
+    expect(storyView(at(8, { done: true }), false, "w-noor").caption).toMatch(/^This is Noor's phone/);
+    expect(storyView(at(8, { done: true }), true, "w-noor").caption).toMatch(/^This is Noor's phone/);
   });
 });
 

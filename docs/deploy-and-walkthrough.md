@@ -16,9 +16,11 @@ There's no backend and no environment variables, so the default Next.js settings
 Open the link on a real phone and run through this list. The `mobile.spec.ts` test covers the layout at 390 × 844, but not a real device.
 
 - [ ] The page loads with no sideways scrolling.
-- [ ] **Play the 6 am sick call** starts the story bar. **Pause**, then **Next**, moves one step at a time.
-- [ ] At step 6 the bar shows a hint instead of Pause and Next, and the highlighted **Accept** sits above the bar. Tapping it carries the story on by itself.
-- [ ] At the end, **Show Noor's phone** switches to Noor and **Play again** restarts.
+- [ ] **Play the 6 am sick call** starts the story bar. Each step stays long enough to read, with a thin bar filling while it waits. **Next** moves on straight away, **Back** goes back a step and **Pause** stops it moving by itself.
+- [ ] Under each caption, a line says what the manager sees on Mei's shift, so steps that happen off Priya's phone still show a change.
+- [ ] Before step 6, Accept and Decline on Mei's shift are greyed out with a line saying you'll take it at step 6.
+- [ ] At step 6 the bar shows a hint instead of the controls, and the highlighted **Accept** sits above the bar. Tapping it shows "It's yours" and waits for **Next**.
+- [ ] At the end, a short summary appears, **Show Noor's phone** switches to Noor and **Play again** restarts.
 - [ ] **More** › **Start over** puts everything back.
 
 ## Manual accessibility pass
@@ -33,7 +35,7 @@ As the PRD says, this is designed for these users but not tested with them. Say 
 
 ## Record the walkthrough (about 3 minutes)
 
-Use a 1440 × 900 browser window. Press **Start over** if the story has run. Press **Play the 6 am sick call**; use **Pause** and **Next** to move at your own pace. At the two waits the controls give way to a hint and the button to press is highlighted; once you press it the story carries on by itself. **Skip ahead** and **Someone else takes a shift first** are off while the story plays.
+Use a 1440 × 900 browser window. Press **Start over** if the story has run. Press **Play the 6 am sick call**. Each step stays on screen long enough to read before the story moves on by itself; press **Next** to move on sooner, **Back** to go back a step, or **Pause** to talk over a step. The board marks the shift the story is about with "In the story", and a card flashes when its numbers change. The phone opens at step 2, when the offer reaches Priya. At the two waits the controls give way to a hint and the button to press is highlighted; once you press it the caption says what happened and the story waits for **Next**. **Skip ahead** steps aside and **Someone else takes a shift first** is off while the story plays.
 
 | Step | Clock | On screen | Say |
 | --- | --- | --- | --- |

@@ -5,12 +5,17 @@ import type { DemoEvent } from "@/domain/types";
 import type { DemoState } from "@/store/useDemoStore";
 import { cn } from "../ui/cn";
 
-type Props = { undo: DemoState["undo"]; events: DemoEvent[]; onUndo: () => void };
+type Props = {
+  undo: DemoState["undo"];
+  events: DemoEvent[];
+  canUndo?: boolean; // off while the story plays: undoing Priya's accept would leave the story stranded
+  onUndo: () => void;
+};
 
 const ADDED_MS = 3_000;
 
 /** "Shift accepted" with Undo for 10 seconds, then "Added to My shifts", then gone. */
-export function UndoToast({ undo, events, onUndo }: Props) {
+export function UndoToast({ undo, events, canUndo = true, onUndo }: Props) {
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [added, setAdded] = useState(false);
   const last = useRef<DemoState["undo"]>(null);
@@ -32,11 +37,12 @@ export function UndoToast({ undo, events, onUndo }: Props) {
       setAdded(false);
       return;
     }
-    if (!prev || winningAccept(events, prev.shiftId)?.workerId !== prev.workerId) return;
+    // Without Undo the toast already said where the shift went.
+    if (!prev || !canUndo || winningAccept(events, prev.shiftId)?.workerId !== prev.workerId) return;
     setAdded(true);
     const id = setTimeout(() => setAdded(false), ADDED_MS);
     return () => clearTimeout(id);
-  }, [undo, events]);
+  }, [undo, events, canUndo]);
 
   const visible = Boolean(undo) || added;
   return (
@@ -49,7 +55,9 @@ export function UndoToast({ undo, events, onUndo }: Props) {
           visible ? "opacity-100" : "invisible opacity-0",
         )}
       >
-        {undo ? (
+        {undo && !canUndo ? (
+          <span className="py-2.5">Shift accepted. Added to My shifts</span>
+        ) : undo ? (
           <>
             <span>
               Shift accepted<span className="sr-only">. You can undo for 10 seconds.</span>

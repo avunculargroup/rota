@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { alsoOn, bannerNow, feedFor, myShifts, notShownFor, similarShifts, suggestedBreak, unavailabilityFor } from "@/domain/selectors";
 import { useDemoStore, worldOf } from "@/store/useDemoStore";
-import { useStoryTarget } from "../demo/useStory";
+import { useStory, useStoryHolds, useStoryTarget } from "../demo/useStory";
 import { cn } from "../ui/cn";
 import { AvailabilitySheet } from "./AvailabilitySheet";
 import { Banner } from "./Banner";
@@ -64,6 +64,8 @@ export function Phone() {
   // The banner counts down as the offers it announced are taken or turned down.
   const liveBanner = useMemo(() => (banner ? bannerNow(world, viewerId, banner.shiftIds) : null), [banner, world, viewerId]);
   const storyTargetId = useStoryTarget("accept");
+  const held = useStoryHolds();
+  const story = useStory();
 
   // A new viewer starts on a clean phone.
   useEffect(() => {
@@ -82,12 +84,13 @@ export function Phone() {
     setDetailId(shiftId);
   };
   const startDecline = (shiftId: string) => {
+    if (held(shiftId)) return;
     setDetailId(null);
     setDeclineId(shiftId);
   };
   // Pending, then confirmed (undo toast) or lost (the card turns to "Just filled").
   const startAccept = (shiftId: string) => {
-    if (pendingId) return;
+    if (pendingId || held(shiftId)) return;
     setDetailId(null);
     setPendingId(shiftId);
     pendingTimer.current = setTimeout(() => {
@@ -151,6 +154,7 @@ export function Phone() {
                 now={now}
                 pendingId={pendingId}
                 storyTargetId={storyTargetId}
+                held={held}
                 similarFor={(id) => similarShifts(world, viewerId, id)}
                 notShown={notShown}
                 onOpen={open}
@@ -163,7 +167,14 @@ export function Phone() {
             )}
           </div>
 
-          <UndoToast undo={undo?.workerId === viewerId ? undo : null} events={events} onUndo={undoAccept} />
+          {/* Keyed by viewer, so switching phones doesn't carry one worker's toast onto another's. */}
+          <UndoToast
+            key={viewerId}
+            undo={undo?.workerId === viewerId ? undo : null}
+            events={events}
+            canUndo={!story.started}
+            onUndo={undoAccept}
+          />
 
           <OfferDetail
             item={detail}
@@ -171,6 +182,7 @@ export function Phone() {
             breakLine={detail ? suggestedBreak(detail.shift) : null}
             alsoOn={detail ? alsoOn(world, detail.shift.id, viewerId) : []}
             storyTarget={detail?.shift.id === storyTargetId}
+            held={detail ? held(detail.shift.id) : false}
             onClose={() => setDetailId(null)}
             onAccept={() => detail && startAccept(detail.shift.id)}
             onDecline={() => detail && startDecline(detail.shift.id)}

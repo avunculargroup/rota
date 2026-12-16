@@ -19,7 +19,11 @@ test("on a phone there's one thing to press, and the sick call plays to the end"
   await expect(story).toBeVisible();
   await story.getByRole("button", { name: "Pause" }).tap();
   const next = story.getByRole("button", { name: "Next" });
-  for (let i = 0; i < 5; i++) await next.tap();
+  // Steps that happen off Priya's phone still show something: what the manager sees.
+  await next.tap();
+  await next.tap();
+  await expect(story.getByTestId("manager-sees")).toContainText("4 offered · 3 seen");
+  for (let i = 0; i < 3; i++) await next.tap();
   await expect(story).toContainText("Step 6 of 8 · waiting for you");
   await expect(story).not.toContainText(/board/i);
 
@@ -47,9 +51,13 @@ test("on a phone there's one thing to press, and the sick call plays to the end"
   const bar = (await story.boundingBox())!;
   expect(toast.y + toast.height).toBeLessThanOrEqual(bar.y);
 
-  // The story carries on by itself. No board on a phone: the manager widens Brunswick, so it finishes.
+  // It says what happened and waits for Next. No board on a phone: the manager widens Brunswick by themselves.
   await expect(story).toContainText("It's yours");
-  await expect(story).toContainText("Step 8 of 8", { timeout: 10_000 });
+  await expect(story.getByTestId("manager-sees")).toContainText("Filled by Priya S.");
+  await story.getByRole("button", { name: "Next" }).tap();
+  await expect(story).toContainText("Step 7 of 8");
+  await story.getByRole("button", { name: "Next" }).tap();
+  await expect(story).toContainText("Step 8 of 8");
   await expect(story.getByRole("button", { name: "Play again" })).toBeVisible();
   await story.getByRole("button", { name: "Show Noor’s phone" }).tap();
   await expect(phoneOf(page, "Noor A.")).toBeVisible();

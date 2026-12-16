@@ -20,11 +20,12 @@ type Props = {
   notOffered: NotOffered[];
   highlighted: boolean;
   storyTarget?: boolean; // the sick-call story is waiting for this Offer to marketplace
+  storyFocus?: boolean; // the shift the story is about right now
   onWiden: () => void;
 };
 
 /** One shift on the board: what's happened, and at most one next step. */
-export function ShiftCard({ card, now, notOffered, highlighted, storyTarget, onWiden }: Props) {
+export function ShiftCard({ card, now, notOffered, highlighted, storyTarget, storyFocus, onWiden }: Props) {
   const { shift, site, role, status } = card;
   const [showWhy, setShowWhy] = useState(false);
   const whyId = useId();
@@ -48,9 +49,15 @@ export function ShiftCard({ card, now, notOffered, highlighted, storyTarget, onW
       className={cn(
         "flex flex-col gap-1.5 rounded-md bg-surface px-4 py-3.5 @max-[15rem]:px-3",
         status === "at_risk" ? "border-2 border-status-risk" : justFilled ? "border-2 border-status-filled" : "border border-line",
-        highlighted && "motion-safe:animate-[card-flash_1.6s_ease-out]",
+        storyFocus && "story-focus",
+        highlighted && "motion-safe:animate-[card-flash_2.4s_ease-out]",
       )}
     >
+      {storyFocus && (
+        <span data-testid="story-focus" className="self-start rounded-pill bg-accent-soft px-2.5 py-0.5 text-label text-accent uppercase">
+          In the story
+        </span>
+      )}
       {justFilled && <StatusBadge status="filled">Just now</StatusBadge>}
       <span className="text-card-time @max-[15rem]:text-[16px] @max-[15rem]:leading-[22px]">
         {relativeDay(shift.start, now)}, {formatTimeRange(shift.start, shift.end)}

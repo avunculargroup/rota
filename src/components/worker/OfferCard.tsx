@@ -11,6 +11,7 @@ type Props = {
   item: FeedItem;
   pending: boolean;
   storyTarget?: boolean; // the sick-call story is waiting for this Accept
+  held?: boolean; // the story's shift before the presenter's turn: shown, but not yet theirs to take
   similar: FeedItem[];
   onOpen: (shiftId: string) => void;
   onAccept: () => void;
@@ -21,7 +22,7 @@ type Props = {
  * One offer, ordered by what decides it: when, pay, where, then why. The whole
  * card opens details. States: default, pending, just filled, withdrawn.
  */
-export function OfferCard({ item, pending, storyTarget, similar, onOpen, onAccept, onDecline }: Props) {
+export function OfferCard({ item, pending, storyTarget, held, similar, onOpen, onAccept, onDecline }: Props) {
   const { shift, site, role, source, reason, offerStatus } = item;
   const gone = offerStatus === "lost" || offerStatus === "withdrawn";
   const label = `${formatDay(shift.start)}, ${timeRange(shift)}`;
@@ -99,14 +100,19 @@ export function OfferCard({ item, pending, storyTarget, similar, onOpen, onAccep
       </button>
       <Chip tone={source === "team" ? "team" : "neutral"}>{source === "team" ? "Your team" : "Marketplace"}</Chip>
       {reason && <p className="border-t border-line pt-2 text-body">{sentence(reason)}</p>}
+      {held && (
+        <p data-testid="story-held" className="text-meta text-muted">
+          You&rsquo;ll take this one at step 6 of the story.
+        </p>
+      )}
       <div className="mt-1 grid grid-cols-2 gap-3" onClick={(e) => e.stopPropagation()}>
-        <Button onClick={onDecline} disabled={pending}>
+        <Button onClick={onDecline} disabled={pending || held}>
           Decline
         </Button>
         <Button
           variant="primary"
           onClick={onAccept}
-          disabled={pending}
+          disabled={pending || held}
           data-story-target={storyTarget && !pending ? "" : undefined}
           className={cn(
             pending && "disabled:border-accent disabled:bg-accent disabled:text-accent-ink disabled:opacity-80",

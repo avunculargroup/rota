@@ -4,13 +4,17 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { formatTimeRange, weekdayName } from "@/domain/clock";
 import { boardColumns, notOffered, type BoardCard } from "@/domain/selectors";
 import { useDemoStore, worldOf } from "@/store/useDemoStore";
-import { useStoryTarget } from "../demo/useStory";
+import { useStory, useStoryTarget } from "../demo/useStory";
 import { cn } from "../ui/cn";
 import { STATUS, type BoardStatus } from "../ui/StatusBadge";
 import { ShiftCard } from "./ShiftCard";
 
 const ORDER: BoardStatus[] = ["at_risk", "open", "offered", "filled"];
-const HIGHLIGHT_MS = 1_600;
+const HIGHLIGHT_MS = 2_400;
+
+/** What a card shows: when any of it changes, the card flashes so people see where to look. */
+const looks = (c: BoardCard, status: string) =>
+  [status, c.offered, c.seen, c.declined, c.widened, c.filledBy?.name ?? ""].join("|");
 
 const describe = (c: BoardCard) =>
   `${weekdayName(c.shift.start).slice(0, 3)} ${formatTimeRange(c.shift.start, c.shift.end)} at ${c.site.name}`;
@@ -23,13 +27,15 @@ export function Board() {
   const widen = useDemoStore((s) => s.widen);
   const [siteId, setSiteId] = useState("all");
   const storyTargetId = useStoryTarget("widen");
+  const storyFocusId = useStory().focus;
   const gridRef = useRef<HTMLDivElement>(null);
 
   const world = useMemo(() => worldOf({ seed, events, now }), [seed, events, now]);
   const board = useMemo(() => boardColumns(world), [world]);
 
-  // Highlight and announce cards that change column.
+  // Highlight cards whose numbers or column change; announce the ones that change column.
   const previous = useRef<Map<string, string> | null>(null);
+  const previousLooks = useRef<Map<string, string>>(new Map());
   const [highlighted, setHighlighted] = useState<Set<string>>(new Set());
   const [announcement, setAnnouncement] = useState("");
   useEffect(() => {
@@ -43,6 +49,9 @@ export function Board() {
     }
     const prev = previous.current;
     previous.current = current;
+    const lastLooks = previousLooks.current;
+    const nowLooks = new Map([...cards].map(([id, c]) => [id, looks(c, current.get(id)!)]));
+    previousLooks.current = nowLooks;
     if (!prev) return;
     const moved: string[] = [];
     const messages: string[] = [];
@@ -54,8 +63,9 @@ export function Board() {
     }
     for (const id of prev.keys()) if (!current.has(id)) messages.push(`A shift moved to Closed`);
     if (messages.length) setAnnouncement(messages.join(". "));
-    if (!moved.length) return;
-    setHighlighted(new Set(moved));
+    const changed = [...nowLooks].filter(([id, l]) => lastLooks.get(id) !== l).map(([id]) => id);
+    if (!changed.length) return;
+    setHighlighted(new Set(changed));
     // A shift that's just been filled is the result people are waiting to see: keep it on screen.
     const filled = moved.find((id) => current.get(id) === "filled");
     const el = filled ? gridRef.current?.querySelector<HTMLElement>(`[data-shift-id="${filled}"]`) : null;
@@ -136,6 +146,7 @@ export function Board() {
                   notOffered={status === "at_risk" || status === "offered" ? notOffered(world, c.shift.id) : []}
                   highlighted={highlighted.has(c.shift.id)}
                   storyTarget={storyTargetId === c.shift.id}
+                  storyFocus={storyFocusId === c.shift.id}
                   onWiden={() => widen(c.shift.id)}
                 />
               ))}
